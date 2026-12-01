@@ -2,8 +2,6 @@
 
 Notifications in one flow: a notice is recorded once and delivered per user preference by type and channel (in-app, Web Push, e-mail).
 
-> **Not published yet.** The package is built in `softistx/notify`; its first release comes with the rest of the family.
-
 ## Install
 
 ```sh

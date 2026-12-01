@@ -2,7 +2,7 @@
 
 ## Now
 
-- The MongoDB store for `@softistx/notify`: notices, preferences and push subscriptions, with their indexes, an optional partition and a `syncNoticeStore` deployment step (in review, not released yet).
+Nothing in progress.
 
 ## Next
 
@@ -18,4 +18,6 @@ Nothing yet.
 
 ## Shipped
 
-Nothing yet: the first release comes with the rest of the family.
+### 0.1.0
+
+The MongoDB store for `@softistx/notify`: notices, preferences and push subscriptions, with their indexes, an optional partition and a `syncNoticeStore` deployment step.

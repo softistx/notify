@@ -2,13 +2,12 @@
 
 ## Now
 
-- **v0: notifications in one flow.** The catalogue and the service, the Web Push
-  sender, the MongoDB store, background delivery on Redis queues, a GraphQL
-  recipe and the UI wiring guide (in review, not released yet).
+Nothing in progress.
 
 ## Next
 
-Nothing yet.
+- A real-browser round trip test of the Web Push flow.
+- Native push (FCM and APNs) behind the same port, see Later.
 
 ## Later
 
@@ -23,4 +22,6 @@ Nothing yet.
 
 ## Shipped
 
-Nothing yet: the first release comes with the rest of the family.
+### 0.1.0
+
+Notifications in one flow: the catalogue and the service, the Web Push sender, background delivery on Redis queues, a GraphQL recipe and the UI wiring guide. The MongoDB store ships as `@softistx/notify-mongo`.

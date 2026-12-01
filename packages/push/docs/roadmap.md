@@ -2,12 +2,11 @@
 
 ## Now
 
-- VAPID, `aes128gcm` encryption, send with typed outcomes, endpoint check, key tools and test helpers (in review, not released yet).
-- A key ring: a `0600` key file, rotation, and a `push-keys` command (slice S3 of `softistx/notify`).
+Nothing in progress.
 
 ## Next
 
-- Nothing planned beyond the family's first release.
+- A round trip against a real browser push service, kept out of the unit tests.
 
 ## Later
 
@@ -24,4 +23,6 @@
 
 ## Shipped
 
-Nothing yet: the first release comes with the rest of the family.
+### 0.1.0
+
+VAPID, `aes128gcm` encryption, send with typed outcomes, endpoint check, key tools and test helpers, and a key ring with a `0600` key file, rotation and the `push-keys` command.

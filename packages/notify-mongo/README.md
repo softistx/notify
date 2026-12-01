@@ -2,8 +2,6 @@
 
 The MongoDB store for [`@softistx/notify`](../notify/README.md): the core's `NoticeStore` port over one database, on `@softistx/mongo`.
 
-> **Not published yet.** The package is private at 0.0.0 until the family's first release.
-
 ## Install
 
 ```sh

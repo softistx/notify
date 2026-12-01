@@ -29,6 +29,7 @@ export interface SendOptions {
 	/**
 	 * With a key ring: the key id the subscription was made under. Omitted, the
 	 * current key signs; an id the ring does not hold is refused as `unknown-key`.
+	 * With a single `vapid` pair the id is ignored.
 	 */
 	kid?: string;
 }

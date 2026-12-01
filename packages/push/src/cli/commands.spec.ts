@@ -1,5 +1,14 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import {
+	lstat,
+	mkdtemp,
+	readdir,
+	readFile,
+	realpath,
+	rm,
+	stat,
+	symlink,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadVapidKeyFile } from '../keyfile';
@@ -100,5 +109,69 @@ describe('push-keys commands', () => {
 			`kid ${ring?.current.kid}`,
 			`publicKey ${ring?.current.publicKey}`,
 		]);
+	});
+
+	test('concurrent rotates never lose a key', async () => {
+		const { path, io } = fresh();
+		await generate(path, 'mailto:ops@example.com', io);
+		const runs = await Promise.allSettled(
+			Array.from({ length: 6 }, async () => {
+				const out = fresh();
+				await rotate(path, out.io);
+				return out.lines[0]?.split(' ')[1] as string;
+			}),
+		);
+		const done = runs.flatMap((r) =>
+			r.status === 'fulfilled' ? [r.value] : [],
+		);
+		const refused = runs.flatMap((r) =>
+			r.status === 'rejected' ? [r.reason] : [],
+		);
+		expect(done.length).toBeGreaterThan(0);
+		expect(done.length + refused.length).toBe(6);
+		for (const reason of refused)
+			expect(String(reason.message)).toContain('another push-keys is running');
+		const kids = (await loadVapidKeyFile(path))?.kids ?? [];
+		for (const kid of done) expect(kids).toContain(kid);
+		expect(kids).toHaveLength(1 + done.length);
+		expect(await Bun.file(`${path}.lock`).exists()).toBe(false);
+	});
+
+	test('a lock left behind refuses the run and names the file', async () => {
+		const { path, io } = fresh();
+		await generate(path, 'mailto:ops@example.com', io);
+		await Bun.write(`${path}.lock`, '');
+		const real = await realpath(path);
+		await expect(rotate(path, io)).rejects.toThrow(
+			`another push-keys is running on ${real}; remove ${real}.lock if no other run is active`,
+		);
+		expect((await loadVapidKeyFile(path))?.kids).toHaveLength(1);
+	});
+
+	test.skipIf(process.platform === 'win32')(
+		'rotate and prune write beside the real file of a symlink',
+		async () => {
+			const real = fresh();
+			await generate(real.path, 'mailto:ops@example.com', real.io);
+			const link = join(dir, `link-${n++}.json`);
+			await symlink(real.path, link);
+			await rotate(link, real.io);
+			expect((await lstat(link)).isSymbolicLink()).toBe(true);
+			const kids = (await loadVapidKeyFile(real.path))?.kids ?? [];
+			expect(kids).toHaveLength(2);
+			const keep = kids[0] as string;
+			await prune(link, [keep], real.io);
+			expect((await lstat(link)).isSymbolicLink()).toBe(true);
+			expect((await loadVapidKeyFile(real.path))?.kids).toEqual([keep]);
+		},
+	);
+
+	test('prune says so when it drops nothing', async () => {
+		const { path, io, lines } = fresh();
+		await generate(path, 'mailto:ops@example.com', io);
+		const current = (await loadVapidKeyFile(path))?.current.kid as string;
+		lines.length = 0;
+		await prune(path, [current], io);
+		expect(lines).toEqual([`kept ${current}`, 'nothing dropped']);
 	});
 });

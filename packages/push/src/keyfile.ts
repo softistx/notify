@@ -1,4 +1,4 @@
-import { open } from 'node:fs/promises';
+import { open, stat } from 'node:fs/promises';
 import { type VapidKeyFile, validateKeyFile } from './keyfile-schema';
 import { WebPushConfigError } from './keys';
 import { createVapidKeyRing, type VapidKeyRing } from './ring';
@@ -13,8 +13,14 @@ export async function readVapidKeyFile(
 ): Promise<VapidKeyFile | null> {
 	let handle: Awaited<ReturnType<typeof open>>;
 	try {
+		// stat first, following symlinks: a FIFO or a device is refused without
+		// opening it, which would block.
+		const before = await stat(path);
+		if (!before.isFile())
+			throw new WebPushConfigError(['the key file is not a regular file']);
 		handle = await open(path, 'r');
 	} catch (error) {
+		if (error instanceof WebPushConfigError) throw error;
 		if (isMissing(error)) return null;
 		throw new WebPushConfigError([
 			`cannot open the key file: ${(error as NodeJS.ErrnoException).code ?? 'error'}`,

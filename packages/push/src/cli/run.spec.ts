@@ -43,6 +43,9 @@ describe('push-keys main', () => {
 			main(['prune', '--file', join(dir, 'x.json')]),
 		).rejects.toBeInstanceOf(CliError);
 		await expect(
+			main(['rotate', 'extra', '--file', join(dir, 'x.json')]),
+		).rejects.toThrow('unexpected argument extra');
+		await expect(
 			main(['frobnicate', '--file', join(dir, 'x.json')]),
 		).rejects.toBeInstanceOf(CliError);
 	});

@@ -30,6 +30,8 @@ export async function main(argv: readonly string[]): Promise<number> {
 	const io = { out: (line: string) => console.log(line) };
 	const file = values.file;
 	if (!file) throw new CliError('--file <path> is required');
+	if (command !== 'prune' && extra.length > 0)
+		throw new CliError(`unexpected argument ${extra[0]}`);
 	switch (command) {
 		case 'generate':
 			if (!values.subject) throw new CliError('--subject is required');

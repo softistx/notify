@@ -172,13 +172,14 @@ came from elsewhere (a secret manager).
     redirects.
   - `now`: the clock of the JWT expiry, for specs.
 - `loadVapidKeyFile(path)` resolves to a `VapidKeyRing` or `null` (absent
-  file); `parseVapidKeyRing(json)` (object or text); `createVapidKeyRing(file)`.
+  file); `parseVapidKeyRing(json)` (object or text).
   `VapidKeyRing` is `{ subject, current: { kid, publicKey }, get(kid), kids }`;
   `get` returns the signing `VapidConfig` or `null`. Both throw
   `WebPushConfigError` listing every problem.
 - `createWebPushSender({ keyRing })` instead of `vapid` (exactly one);
   `send(sub, payload, { kid? })` signs with that key, the current one when
-  omitted, and refuses an id the ring lacks as `unknown-key`.
+  omitted, and refuses an id the ring lacks as `unknown-key`. With a single
+  `vapid` pair the `kid` is ignored.
 - CLI `push-keys generate|rotate|prune|public` (the package's `bin`).
 - `generateVapidKeys()`, `checkVapidKeys(config)` (the problems, empty when
   usable), `assertVapidKeys(config)` (throws), `normalizeVapidKeys(config)`
@@ -212,6 +213,17 @@ types `FakeWebPushSender`, `TestSubscription`, `RecordedSend`.
   sent with its stored `kid`. Once no subscription uses an old `kid`, `prune`
   it. Pruning a key still in use makes those sends `refused` / `unknown-key`.
   `prune` refuses to drop the current key or an unknown id.
+- **Concurrent runs.** `push-keys` takes an exclusive `<file>.lock` for each
+  change; a second run is refused ("another push-keys is running"), never
+  merged. A crashed run can leave the lock: remove it once no run is active.
+- **Symlinks.** A key file that is a symlink is read through it, and `rotate`
+  and `prune` write beside the real file, so the link stays a link. The mode
+  checked is the target's.
+- **Only the mode bits are checked.** Any group or other bit is refused (0700
+  too), 0400 is accepted; the owner is not checked.
+- **`prune` is irreversible.** Back the file up first: a dropped private key
+  cannot be recovered, and its subscriptions can no longer be signed for.
+- **The `push-keys` bin needs Node or Bun** to run (`#!/usr/bin/env node`).
 - **`push-keys generate` never overwrites**; it refuses an existing file.
 - **A key pair change kills every subscription.** Subscriptions are bound to
   the public key they were made with; keep the pair stable.

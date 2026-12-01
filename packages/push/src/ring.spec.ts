@@ -33,4 +33,16 @@ describe('parseVapidKeyRing', () => {
 		const ring = await parseVapidKeyRing(file);
 		expect(ring.current.publicKey).toBe(unpadded);
 	});
+
+	test('lists every problem and exposes the ring shape', async () => {
+		const file = await makeFile('a', 'a');
+		await expect(parseVapidKeyRing(file)).rejects.toMatchObject({
+			problems: ['keys[1].kid "a" is a duplicate'],
+		});
+		const ring = await parseVapidKeyRing(await makeFile('x', 'y'));
+		expect(ring.kids).toEqual(['x', 'y']);
+		expect(ring.get('y')?.subject).toBe(ring.subject);
+		expect(ring.get('nope')).toBeNull();
+		expect(Object.keys(ring.current).sort()).toEqual(['kid', 'publicKey']);
+	});
 });

@@ -16,7 +16,6 @@ export {
 	WebPushConfigError,
 } from './keys';
 export {
-	createVapidKeyRing,
 	parseVapidKeyRing,
 	type VapidKeyRing,
 } from './ring';

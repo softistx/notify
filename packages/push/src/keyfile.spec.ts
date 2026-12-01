@@ -1,5 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import {
+	chmod,
+	mkdir,
+	mkdtemp,
+	rm,
+	symlink,
+	writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadVapidKeyFile } from './keyfile';
@@ -119,6 +126,40 @@ describe('loadVapidKeyFile', () => {
 			expect(problems[0]).toContain('0600');
 			await chmod(path, 0o400);
 			expect(await loadVapidKeyFile(path)).not.toBeNull();
+		},
+	);
+
+	test.skipIf(process.platform === 'win32')(
+		'follows a symlink to a 0600 file and refuses one to a 0644 file',
+		async () => {
+			const good = await put('target-good.json', await makeFile('a'));
+			const bad = await put('target-bad.json', await makeFile('a'), 0o644);
+			await symlink(good, join(dir, 'link-good.json'));
+			await symlink(bad, join(dir, 'link-bad.json'));
+			expect(
+				(await loadVapidKeyFile(join(dir, 'link-good.json')))?.kids,
+			).toEqual(['a']);
+			expect((await problemsOf(join(dir, 'link-bad.json')))[0]).toContain(
+				'0644',
+			);
+		},
+	);
+
+	test('refuses a directory', async () => {
+		const path = join(dir, 'a-directory');
+		await mkdir(path);
+		expect(await problemsOf(path)).toEqual([
+			'the key file is not a regular file',
+		]);
+	});
+
+	test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+		'reports an open error such as EACCES',
+		async () => {
+			const path = await put('locked.json', await makeFile('a'), 0o000);
+			expect(await problemsOf(path)).toEqual([
+				'cannot open the key file: EACCES',
+			]);
 		},
 	);
 });

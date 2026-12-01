@@ -10,10 +10,10 @@ export interface VapidKeyRing {
 	/** The signing identity of a key id, or `null` when the ring holds none. */
 	get(kid: string): VapidConfig | null;
 	/** Every key id, the current one first. */
-	kids: readonly string[];
+	readonly kids: readonly string[];
 }
 
-/** A ring over an already validated key file. */
+/** A ring over an already validated key file (internal). */
 export function createVapidKeyRing(file: VapidKeyFile): VapidKeyRing {
 	const byKid = new Map<string, VapidConfig>();
 	for (const key of file.keys)

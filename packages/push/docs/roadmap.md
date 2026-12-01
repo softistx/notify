@@ -3,10 +3,11 @@
 ## Now
 
 - VAPID, `aes128gcm` encryption, send with typed outcomes, endpoint check, key tools and test helpers (in review, not released yet).
+- A key ring: a `0600` key file, rotation, and a `push-keys` command (slice S3 of `softistx/notify`).
 
 ## Next
 
-- A key ring: a `0600` key file, rotation, and a `push-keys` command (slice S3 of `softistx/notify`).
+- Nothing planned beyond the family's first release.
 
 ## Later
 

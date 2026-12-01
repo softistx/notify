@@ -14,6 +14,55 @@ lists each fault:
 - `publicKey does not match privateKey (or is not a valid P-256 point)`: the two come from different pairs.
 - `subject must be a mailto: or https: URL`: set `VAPID_SUBJECT=mailto:ops@example.com`.
 
+## `WebPushConfigError` from `loadVapidKeyFile` or `parseVapidKeyRing`
+
+`problems` lists each fault; none carries a key:
+
+- `the key file mode is 0644, it must be 0600 (chmod 600)`: remove the group
+  and other bits (`chmod 600 <file>`). In a container make the app's uid own
+  the file.
+- `the key file is not valid JSON` or `format must be 1`: not a file made by
+  `push-keys`.
+- `keys[n].kid must be a non-empty string`, `keys[n].kid "x" is a duplicate`:
+  each key needs its own id.
+- `keys[n]: publicKey does not match privateKey`: the two come from different
+  pairs; regenerate with `push-keys rotate`.
+- `cannot open the key file: EACCES` (or another code): the process cannot
+  read it. Check the owner and the 0600 mode (the app's uid must own it).
+- `the key file is not a regular file`: the path is a directory, a FIFO or a
+  device. A symlink to a regular file is fine.
+- `pass vapid or keyRing, not both` / `pass vapid or keyRing`: give
+  `createWebPushSender` exactly one identity.
+
+An absent file is not an error: `loadVapidKeyFile` returns `null`.
+
+## `refused` / `unknown-key`
+
+`send(..., { kid })` named a key the ring does not hold, usually a `kid` that
+was pruned while subscriptions still used it. Re-subscribe those clients, or
+keep the key (`push-keys prune --keep`) until none is left.
+
+## `push-keys: ... does not exist; run generate first`
+
+`rotate`, `prune` and `public` need an existing file. Create it with
+`push-keys generate --file <path> --subject mailto:...`.
+
+## `push-keys: --file <path> is required`
+
+Every command takes `--file`. `--subject` is also required by `generate`,
+`--keep <kid>...` by `prune`; an extra argument is refused
+(`unexpected argument`).
+
+## `push-keys: another push-keys is running on <path>; remove <path>.lock if no other run is active`
+
+A change holds `<path>.lock` while it runs. Wait for the other run, or, when
+none is active (a crash), delete the lock file and run again.
+
+## `push-keys: ... already exists` / `must be kept` / `no such kid`
+
+`generate` never overwrites (use `rotate`); `prune` keeps the current key and
+only drops ids that exist.
+
 ## `refused` / `invalid-endpoint`
 
 `detail` says why. The endpoint must be https, on the default port, without

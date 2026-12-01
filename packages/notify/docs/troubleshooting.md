@@ -76,6 +76,10 @@ the channel off. `no-verified-email`: `recipients.contact` returned no `email`.
 (`https://app.example`, with no path, query or credentials). Mail links are
 `new URL(href, baseUrl)`, never built from `href` alone.
 
+## `TypeError: Notice type "x" locks unknown channel "y"`
+
+`defineNotices` found a `locked` entry that is not `inApp`, `push` or `mail`. Fix the spelling in the catalogue; it throws at start-up, before anything is sent.
+
 ## `StoreFailure`
 
 The store could not answer: a lost connection, a timeout, a refused write.
@@ -101,7 +105,9 @@ trims first. An id that is empty, over 256 characters or holds `{` or `}`
 cannot be a queue id: the job id then becomes `<prefix>-<43 characters>`, the
 base64url SHA-256 of the raw id, so a job is not found by `queue.get('notice-<id>')`
 (hash the id the same way, or look it up from the notice id the payload
-carries). Keep your `newId` short and free of braces.
+carries). Keep your `newId` short and free of braces. To send a notice again
+inside the window, remove its jobs (`queue.remove(id)`) or notify again (a new
+notice has a new id).
 
 ## A notice was stored but nothing was delivered
 
@@ -109,14 +115,6 @@ No worker is running for `notify-deliver`. `createRedisDispatcher` only adds
 the job; `startNotifyWorkers` must run in some process that shares the Redis
 (and the `prefix`) of the one that notifies. Check `queues.deliver.counts()`:
 jobs `waiting` with no worker.
-
-## The same notice is not delivered a second time after a redeliver
-
-Job ids are kept for a day or for the last 1,000,000 jobs of the queue,
-whichever trims first. `notice-<id>`, `push-<noticeId>-<subscriptionId>`
-and `mail-<noticeId>` that already ran are refused as duplicates until they are
-trimmed. To send again, remove the job (`queue.remove(id)`) or notify again
-(a new notice has a new id).
 
 ## `QueueError CLOSED`
 

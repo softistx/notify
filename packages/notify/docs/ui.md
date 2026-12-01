@@ -82,7 +82,11 @@ the handlers.
 import { NotificationBell } from '@softistx/material';
 
 <NotificationBell
-	notices={data.notices.edges.map((edge) => edge.node)} // { id, type, title, body?, href?, createdAt, readAt }
+	notices={data.notices.edges.map(({ node }) => ({
+		...node,
+		body: node.body ?? undefined, // GraphQL answers null, the bell wants it absent
+		href: node.href ?? undefined,
+	}))}
 	unreadCount={data.notices.unreadCount}
 	seenUpTo={data.notices.seenUpTo ?? undefined}
 	onSeen={(upTo) => markNoticesSeen({ variables: { upTo } })}
@@ -94,7 +98,7 @@ import { NotificationBell } from '@softistx/material';
 />
 ```
 
-- A `Notice` of the bell is a `RenderedNotice` of the core: the fields line up.
+- A notice of the bell is `{ id, type, title, body?, href?, createdAt, readAt? }`: map the schema's `null`s to `undefined` as above.
 - Opening the panel calls `onSeen` (the "seen" watermark); only a row or a
   "mark as read" button reads a notice. They are two things: `seenUpTo` is not
   "read".
@@ -133,7 +137,9 @@ const types = Object.entries(CATALOGUE).map(([id, definition]) => ({
 			id: 'push',
 			label: 'Push',
 			// the device is not subscribed: switches off and one alert says why
-			unavailable: pushOff && { reason: 'Push is not turned on on this device', action: <PushOptIn publicKey={publicKey} /> },
+			...(pushOff
+				? { unavailable: { reason: 'Push is not turned on on this device', action: <PushOptIn publicKey={publicKey} /> } }
+				: {}),
 		},
 		{ id: 'mail', label: 'Mail' },
 	]}

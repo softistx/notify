@@ -16,7 +16,7 @@ No runtime dependency (`@softistx/redis` and `zod` are optional peers, for `./re
 
 ```ts
 import { createNotify, defineNotices } from '@softistx/notify';
-import { checkEndpoint, createWebPushSender } from '@softistx/push';
+import { checkEndpoint, createWebPushSender, loadVapidKeyFile } from '@softistx/push';
 
 const catalogue = defineNotices({
 	types: {
@@ -25,6 +25,8 @@ const catalogue = defineNotices({
 		security: { locked: ['inApp', 'mail'], sensitive: true },
 	},
 });
+
+const ring = await loadVapidKeyFile('/run/secrets/push-vapid.json'); // null until `push-keys generate` ran
 
 const notify = createNotify({
 	catalogue,
@@ -46,10 +48,9 @@ const notify = createNotify({
 					href: `/n/${notice.ref ?? notice.id}`,
 				}
 			: { title: 'You have a notification', href: '/inbox' },
-	push: {
-		sender: await createWebPushSender({ vapid }), // vapid: { publicKey, privateKey, subject }
-		keys: ring, // { current: { kid, publicKey } }, or null until a key exists
-	},
+	push: ring
+		? { sender: await createWebPushSender({ keyRing: ring }), keys: ring }
+		: undefined, // no key file yet: push is unavailable
 	checkEndpoint: (endpoint) => checkEndpoint(endpoint, { allowedHosts }),
 	mail, // optional Mailer; needs baseUrl
 	baseUrl: 'https://app.example',
@@ -61,7 +62,7 @@ const sent = await notify.notify(
 );
 ```
 
-`store`, `dispatcher`, `verifiedEmail`, `vapid`, `ring`, `allowedHosts`, `mail`, `iss` and `sub` are yours. `notify()` returns the stored notice, or `null` when the user turned every channel off.
+`store`, `dispatcher`, `verifiedEmail`, `ring` (the key ring, see `push-keys` in `@softistx/push`), `allowedHosts`, `mail`, `iss` and `sub` are yours. `notify()` returns the stored notice, or `null` when the user turned every channel off.
 
 A recipient is `{ iss, sub }`. The library depends on no identity provider.
 
@@ -94,6 +95,8 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 - `onWarning(warning)`: told of what a delivery could not do without failing (see Traps).
 
 **Ports.** `NoticeStore` (notices, preferences, push subscriptions), `Dispatcher { enqueue(job) }`, `Mailer { send(message) }`, `Recipients { contact(recipient) }` and `Render`. The store's `upsertSubscription` replaces any subscription on the same endpoint, whoever owns it, in one atomic step.
+
+**Exported names.** Values: `defineNotices`, `createNotify`, `NotifyError`, `StoreFailure`, `CHANNEL_IDS` (`['inApp', 'push', 'mail']`), `PUSH_TTL_SECONDS` (86400) and `MAX_PAYLOAD_BYTES` (3993). Types: `Catalogue`, `NoticeTypeDefinition`, `PreferencesView`, `PreferencesUpdate`, `DeliveryReport` (`{ noticeId, push: DeliveryOutcome[], mail: DeliveryOutcome | null }`), `DeliveryOutcome` (`sent`, `gone`, `refused` or `skipped`, the last two with a `reason`) and `NotifyWarning` (`{ code: 'subscription-success-not-recorded', noticeId, subscriptionId, error }`, the only code today), beside the port and record types.
 
 **Errors.** `NotifyError` with a `code`: `push-unavailable`, `invalid-subscription`, `unknown-type`, `unknown-channel`, `channel-locked`, `delivery-retryable` (with `retryAfterMs` when known). `StoreFailure` is what a store adapter throws for a failure; an absence is `null`.
 
@@ -132,7 +135,7 @@ await workers.stop({ grace: '10s' }); // on shutdown
 | `notifyDeliverQueue`, `notifyPushQueue`, `notifyMailQueue`, `notifyQueueDefinitions` | The queue definitions: 5 attempts, backoff doubling from 30 s to 30 min, finished jobs kept a day or the last 1,000,000. `defineNotifyQueues({ attempts, backoff })` builds them with other values. Give them to `defineRedis({ queues })`. |
 | `bindNotifyQueues(client)` | The three queues bound by hand to a Bun `RedisClient`, no prefix. |
 | `createRedisDispatcher(queues, { priority? })` | A `Dispatcher` that adds job `notice-<id>` to `notify-deliver`; adding it again keeps the first. |
-| `startNotifyWorkers(notify, queues, { concurrency?, onOutcome?, onError? })` | `notify-deliver` plans once and adds `push-<noticeId>-<subscriptionId>` per device and `mail-<noticeId>`; the push and mail workers deliver. Returns `{ stop({ grace? }) }`. |
+| `startNotifyWorkers(notify, queues, { concurrency?, onOutcome?, onFailed?, onRetry?, onError? })` | `notify-deliver` plans once and adds `push-<noticeId>-<subscriptionId>` per device and `mail-<noticeId>`; the push and mail workers deliver. Returns `{ stop({ grace? }) }`. `onOutcome` gets a `NotifyJobOutcome` (`{ queue: 'push' | 'mail', noticeId, subscriptionId?, outcome }`). |
 
 A retryable outcome fails only its own job, and the queue retries it (the provider's `retryAfterMs` sets the wait, 1 s to 30 min); `refused` and `skipped` are final and reach `onOutcome`. A job that spends its attempts stays `failed` for 7 days (`queue.retry(id)` runs it again) and reaches `onFailed` (`console.error` without one); `onRetry` sees each retry and `onError` the worker's own errors (`console.error` by default). See the [guide](docs/guide/redis.md).
 

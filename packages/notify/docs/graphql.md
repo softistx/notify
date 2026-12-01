@@ -9,6 +9,8 @@ is read from the session, never from an argument.
 
 ## SDL
 
+`DateTime` must parse to a `Date` (for example `DateTimeResolver` from `graphql-scalars`): `markNoticesSeen` hands it to `markSeen` as is.
+
 ```graphql
 scalar DateTime
 

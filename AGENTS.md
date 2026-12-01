@@ -12,7 +12,7 @@ merges and releases, questions); this file states only what is this
 repository's own.
 
 Read this file, then the README of the package you touch
-(`packages/<name>/README.md`). The plan lives in `docs/roadmap.md`.
+(`packages/<name>/README.md`). The plan lives in each package's `docs/roadmap.md` (`docs/roadmap.md` at the root is an index).
 
 ## Packages and dependency direction
 

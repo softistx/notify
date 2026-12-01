@@ -19,3 +19,7 @@ The indexes are missing: `syncNoticeStore` was never run on this database (or, w
 ## A partitioned store sees nothing
 
 The partitioned layout lives in its own collections. Data written by `createNoticeStore(db)` is not visible from `createNoticeStore(db, { partition })`, and the other way round.
+
+## `Error: a stored _id does not belong to this partition`
+
+A document read through a partitioned store has an `_id` that is not `JSON.stringify([partition, id])` for that partition: the collection holds data written by another partition or by the unpartitioned layout. Partitioned data lives in the `partitioned*` collections only; do not write to them by hand, and check that the `partition` name is the one the data was written with.

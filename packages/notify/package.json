@@ -65,7 +65,6 @@
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {
-		"@softistx/push": "workspace:^",
 		"typescript": "^6.0.3 || ^7.0.0",
 		"@softistx/redis": ">=0.24.0 <1"
 	},

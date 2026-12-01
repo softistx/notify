@@ -9,7 +9,7 @@ One entry per package: what it is, its entry points, its peers and the docs its 
 Notifications in one flow: a notice stored once, delivered per user preference by channel (in-app, Web Push, e-mail)
 
 - Entry points: `@softistx/notify`, `@softistx/notify/testing`, `@softistx/notify/redis`
-- Peers: `@softistx/push` `^`, `typescript` `^6.0.3 || ^7.0.0`, `@softistx/redis` `>=0.24.0 <1` (optional)
+- Peers: `typescript` `^6.0.3 || ^7.0.0`, `@softistx/redis` `>=0.24.0 <1` (optional)
 - Read first: `node_modules/@softistx/notify/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/notify/docs/README.md`: @softistx/notify — documentation

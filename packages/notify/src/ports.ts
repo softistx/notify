@@ -1,0 +1,192 @@
+import type {
+	ChannelId,
+	DeliverJob,
+	Notice,
+	PushSubscriptionRecord,
+	Recipient,
+	StoredPreferences,
+} from './types';
+
+export interface ListNoticesQuery {
+	readonly first: number;
+	/** The id of the last notice of the previous page. */
+	readonly after?: string | undefined;
+	readonly unread?: boolean | undefined;
+}
+
+/**
+ * Where notices, preferences and push subscriptions live. An absence is `null`;
+ * a failure throws `StoreFailure`. Every read and write is scoped by recipient
+ * unless it says otherwise.
+ */
+export interface NoticeStore {
+	insertNotice(notice: Notice): Promise<void>;
+	/** By id alone: the delivery job knows no recipient. */
+	getNotice(id: string): Promise<Notice | null>;
+	/**
+	 * In-app notices only, newest first; notices created at the same instant
+	 * come later-inserted first, so a cursor never skips or repeats one. Returns
+	 * up to `first + 1` rows so the caller sees a next page. An `after` that
+	 * matches no notice returns no rows.
+	 */
+	listNotices(
+		recipient: Recipient,
+		query: ListNoticesQuery,
+	): Promise<readonly Notice[]>;
+	/** In-app notices not read. */
+	countUnread(recipient: Recipient): Promise<number>;
+	/** Marks the given ids (or every unread one) read; returns how many changed. A notice kept out of the centre (`inApp: false`) is never changed. */
+	markRead(
+		recipient: Recipient,
+		ids: readonly string[] | 'all',
+		at: Date,
+	): Promise<number>;
+
+	getPreferences(recipient: Recipient): Promise<StoredPreferences | null>;
+	/** `null` clears an override. */
+	setOverrides(
+		recipient: Recipient,
+		changes: readonly {
+			type: string;
+			channel: ChannelId;
+			value: boolean | null;
+		}[],
+	): Promise<void>;
+	setShowPreviews(recipient: Recipient, value: boolean): Promise<void>;
+	/** Moves `seenUpTo` forward only; an older date changes nothing. */
+	advanceSeenUpTo(recipient: Recipient, upTo: Date): Promise<void>;
+
+	getSubscription(id: string): Promise<PushSubscriptionRecord | null>;
+	findSubscriptionByEndpoint(
+		endpoint: string,
+	): Promise<PushSubscriptionRecord | null>;
+	/** Oldest first. */
+	listSubscriptions(
+		recipient: Recipient,
+	): Promise<readonly PushSubscriptionRecord[]>;
+	/**
+	 * Stores the subscription and removes any other one on the same endpoint,
+	 * whoever owns it, in one atomic step: an endpoint is unique, and the last
+	 * subscriber owns it. A store that does it in two steps leaves a window with
+	 * two owners (or none).
+	 */
+	upsertSubscription(subscription: PushSubscriptionRecord): Promise<void>;
+	/** Returns whether one was removed. */
+	deleteSubscription(id: string): Promise<boolean>;
+	/** Returns whether one of this recipient's was removed. */
+	deleteSubscriptionByEndpoint(
+		recipient: Recipient,
+		endpoint: string,
+	): Promise<boolean>;
+	/** An absent id changes nothing and does not throw. */
+	markSubscriptionSuccess(id: string, at: Date): Promise<void>;
+}
+
+/** Hands a delivery job to a worker. Inline in tests; a queue in production. */
+export interface Dispatcher {
+	enqueue(job: DeliverJob): Promise<void>;
+}
+
+export interface PushTarget {
+	readonly endpoint: string;
+	readonly keys: { readonly p256dh: string; readonly auth: string };
+	readonly expirationTime?: number | null;
+}
+
+export interface PushSendOptions {
+	readonly ttl: number;
+	readonly topic: string;
+	/** The VAPID key id the subscription was made under: sign with that key. Absent when none was recorded. */
+	readonly kid?: string | undefined;
+}
+
+export type PushOutcome =
+	| { readonly kind: 'sent' }
+	| { readonly kind: 'gone' }
+	| { readonly kind: 'retryable'; readonly retryAfterMs?: number }
+	| { readonly kind: 'refused'; readonly reason: string };
+
+/**
+ * The Web Push sender, as the core needs it. `@softistx/push`'s
+ * `createWebPushSender(...)` result is assignable as is (a type-level spec
+ * holds it). `payload` is JSON text of at most 3993 bytes.
+ */
+export interface PushSenderPort {
+	send(
+		target: PushTarget,
+		payload: string,
+		options: PushSendOptions,
+	): Promise<PushOutcome>;
+}
+
+/**
+ * What an endpoint check answers: `@softistx/push`'s `checkEndpoint(endpoint,
+ * { allowedHosts })` result fits, so an app passes `(endpoint) =>
+ * checkEndpoint(endpoint, { allowedHosts })`.
+ */
+export interface EndpointCheck {
+	readonly ok: boolean;
+	readonly reason?: string | undefined;
+}
+
+/** A VAPID key the subscriptions are made under. */
+export interface PushKey {
+	readonly kid: string;
+	readonly publicKey: string;
+}
+
+/**
+ * The push configuration. `keys` is `null` while no key is configured: push is
+ * then unavailable. `current` is read on every call, never copied, so a
+ * key-ring that rotates (`@softistx/push`'s `VapidKeyRing`) is seen without a
+ * restart.
+ */
+export interface PushSender {
+	readonly sender: PushSenderPort;
+	readonly keys: { readonly current: PushKey } | null;
+}
+
+/**
+ * The part of a `@softistx/mail` `Mailer` the core uses. Structural, so the
+ * package's `Mailer` is assignable and no peer is needed. A send that throws
+ * an error named `MailRefused` is final; any other throw is retried.
+ */
+export interface Mailer {
+	send(message: {
+		readonly to: string;
+		readonly subject: string;
+		readonly text: string;
+		readonly html: string;
+		readonly idempotencyKey?: string;
+	}): Promise<unknown>;
+}
+
+export interface Contact {
+	readonly locale: string;
+	/** Only a verified address. */
+	readonly email?: string | undefined;
+	/** False for an account that cannot be reached at all (disabled, deleted). */
+	readonly canReceive: boolean;
+}
+
+export interface Recipients {
+	contact(recipient: Recipient): Promise<Contact | null>;
+}
+
+export interface RenderContext {
+	readonly locale: string;
+	readonly channel: ChannelId;
+	/** False: render the generic form (no content, a link only). */
+	readonly preview: boolean;
+}
+
+export interface Rendering {
+	readonly title: string;
+	readonly body?: string | undefined;
+	readonly href: string;
+}
+
+export type Render = (
+	notice: Notice,
+	context: RenderContext,
+) => Rendering | Promise<Rendering>;

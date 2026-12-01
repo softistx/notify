@@ -2,7 +2,7 @@
 
 Notifications in one flow: a notice is recorded once and delivered per user preference by type and channel (in-app, Web Push, e-mail).
 
-> **Not published yet.** The core service, its ports and `./testing` are in place; the MongoDB store (`@softistx/notify-mongo`) and the queues (`./redis`) land in later slices.
+> **Not published yet.** The core service, its ports and `./testing` are in place; the queues (`./redis`) are in; the MongoDB store (`@softistx/notify-mongo`) lands in a later slice.
 
 ## Install
 
@@ -111,6 +111,31 @@ import { describeNoticeStore } from '@softistx/notify/testing';
 describeNoticeStore('my store', () => makeCleanStore());
 ```
 
+### Background delivery (Redis)
+
+`@softistx/notify/redis` runs delivery on three `@softistx/redis` queues (`@softistx/redis` and `zod` are optional peers, needed for this subpath only).
+
+```ts
+import {
+	createRedisDispatcher,
+	startNotifyWorkers,
+} from '@softistx/notify/redis';
+
+// queues: { deliver, push, mail }, the bound `notify-deliver`, `notify-push` and `notify-mail` queues
+const notify = createNotify({ /* … */ dispatcher: createRedisDispatcher(queues) });
+const workers = startNotifyWorkers(notify, queues, { concurrency: { push: 8 } });
+await workers.stop({ grace: '10s' }); // on shutdown
+```
+
+| Export | What it does |
+| --- | --- |
+| `notifyDeliverQueue`, `notifyPushQueue`, `notifyMailQueue`, `notifyQueueDefinitions` | The queue definitions: 5 attempts, backoff doubling from 30 s to 30 min, finished jobs kept a day or the last 1,000,000. `defineNotifyQueues({ attempts, backoff })` builds them with other values. Give them to `defineRedis({ queues })`. |
+| `bindNotifyQueues(client)` | The three queues bound by hand to a Bun `RedisClient`, no prefix. |
+| `createRedisDispatcher(queues, { priority? })` | A `Dispatcher` that adds job `notice-<id>` to `notify-deliver`; adding it again keeps the first. |
+| `startNotifyWorkers(notify, queues, { concurrency?, onOutcome?, onError? })` | `notify-deliver` plans once and adds `push-<noticeId>-<subscriptionId>` per device and `mail-<noticeId>`; the push and mail workers deliver. Returns `{ stop({ grace? }) }`. |
+
+A retryable outcome fails only its own job, and the queue retries it (the provider's `retryAfterMs` sets the wait, 1 s to 30 min); `refused` and `skipped` are final and reach `onOutcome`. A job that spends its attempts stays `failed` for 7 days (`queue.retry(id)` runs it again) and reaches `onFailed` (`console.error` without one); `onRetry` sees each retry and `onError` the worker's own errors (`console.error` by default). See the [guide](docs/guide/redis.md).
+
 ## Traps
 
 - **One copy of the package at run time.** `StoreFailure` and `NotifyError` are tested with `instanceof`; an adapter peers `@softistx/notify`, it never bundles it.
@@ -121,6 +146,10 @@ describeNoticeStore('my store', () => makeCleanStore());
 - **`mail` without `baseUrl` throws at creation**, and so does a `baseUrl` that is not an https origin. A mail link is never built from the rendered `href` alone.
 - **`preview: false` is the app's job to word.** The core removes the body but cannot invent a generic title; `render` must return one.
 - **The mail idempotency key is `notice-<id>`.** A mailer that deduplicates sends a retried notice once.
+- **Delivery over the queues is at least once.** A crash after a push left but before the job was recorded sends it again. The job ids and the mail idempotency key absorb duplicates of a notice, a device and a mail; a push has no key, so a rare duplicate on a device is possible. The `tag` makes the device replace the earlier notice.
+- **Job ids are kept a day, or the last 1,000,000 jobs per queue, whichever trims first.** Re-enqueueing a notice inside that window is a no-op, which is the idempotency; outside it the notice is delivered again. To re-send one inside it, remove its jobs.
+- **A `newId` whose ids are empty, over 256 characters or hold `{` or `}` is not a valid job id.** The job id is then a SHA-256 digest (`<prefix>-<43 characters>`); the payload keeps the real id. Prefer short, brace-free ids.
+- **Worker concurrency is per queue and per process** (1 by default). Raise `concurrency.push` for many devices; the mailer's own rate limit bounds `concurrency.mail`. Stop the workers (`stop()`) before closing Redis.
 - **`seenUpTo` is not "read".** Opening the bell marks notices seen; only `markRead` reads them.
 
 ## Documentation

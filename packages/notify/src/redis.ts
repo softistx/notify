@@ -1,2 +1,1 @@
-// TODO: implemented in softistx/notify#7.
-export {};
+export * from './redis/index';

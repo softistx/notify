@@ -79,76 +79,108 @@ export async function createWebPushSender(
 	const doFetch = options.fetch ?? fetch;
 	const now = options.now ?? (() => new Date());
 
+	const ctx: SendContext = {
+		vapid,
+		doFetch,
+		now,
+		timeoutMs,
+		allowedHosts: options.allowedHosts,
+	};
 	return {
-		async send(
-			subscription: PushSubscriptionData,
-			payload: string | Uint8Array,
-			sendOptions: SendOptions = {},
-		): Promise<SendOutcome> {
-			const endpoint = checkEndpoint(subscription.endpoint, {
-				allowedHosts: options.allowedHosts,
-			});
-			if (!endpoint.ok)
-				return {
-					kind: 'refused',
-					reason: 'invalid-endpoint',
-					detail: endpoint.reason,
-				};
-			const problem = optionProblem(sendOptions);
-			if (problem)
-				return { kind: 'refused', reason: 'invalid-options', detail: problem };
-			const bytes =
-				typeof payload === 'string'
-					? new TextEncoder().encode(payload)
-					: payload;
-			if (bytes.length > MAX_PAYLOAD_BYTES) {
-				return {
-					kind: 'refused',
-					reason: 'payload-too-large',
-					detail: `payload is ${bytes.length} bytes, the limit is ${MAX_PAYLOAD_BYTES}`,
-				};
-			}
-			let body: Uint8Array;
-			try {
-				body = await encryptPayload(bytes, subscription.keys);
-			} catch (error) {
-				return {
-					kind: 'refused',
-					reason: 'invalid-subscription',
-					detail: (error as Error).message,
-				};
-			}
-			const headers: Record<string, string> = {
-				authorization: await vapidAuthorization(
-					vapid,
-					endpoint.url.href,
-					now(),
-				),
-				'content-encoding': 'aes128gcm',
-				'content-type': 'application/octet-stream',
-				ttl: String(sendOptions.ttl ?? DEFAULT_TTL),
-			};
-			if (sendOptions.urgency) headers['urgency'] = sendOptions.urgency;
-			if (sendOptions.topic) headers['topic'] = sendOptions.topic;
-
-			let response: Response;
-			try {
-				response = await doFetch(endpoint.url.href, {
-					method: 'POST',
-					headers,
-					body: body as BodyInit,
-					redirect: 'manual',
-					signal: AbortSignal.timeout(timeoutMs),
-				});
-			} catch (error) {
-				return { kind: 'retryable', error: (error as Error).message };
-			}
-			const outcome = outcomeOf(response, now());
-			// Free the connection: the body is never read.
-			await response.body?.cancel().catch(() => undefined);
-			return outcome;
+		async send(subscription, payload, sendOptions = {}) {
+			const prepared = await prepare(subscription, payload, sendOptions, ctx);
+			if ('kind' in prepared) return prepared;
+			return post(ctx, prepared.url, prepared.body, prepared.headers);
 		},
 	};
+}
+
+interface SendContext {
+	vapid: VapidConfig;
+	doFetch: typeof fetch;
+	now: () => Date;
+	timeoutMs: number;
+	allowedHosts: readonly string[] | undefined;
+}
+
+interface Prepared {
+	url: string;
+	body: Uint8Array;
+	headers: Record<string, string>;
+}
+
+const refuse = (
+	reason: Extract<SendOutcome, { kind: 'refused' }>['reason'],
+	detail: string,
+): SendOutcome => ({ kind: 'refused', reason, detail });
+
+/** Every local check, then the encrypted body and the headers; or a refusal. */
+async function prepare(
+	subscription: PushSubscriptionData,
+	payload: string | Uint8Array,
+	sendOptions: SendOptions,
+	ctx: SendContext,
+): Promise<Prepared | SendOutcome> {
+	const endpoint = checkEndpoint(subscription.endpoint, {
+		allowedHosts: ctx.allowedHosts,
+	});
+	if (!endpoint.ok) return refuse('invalid-endpoint', endpoint.reason);
+	const problem = optionProblem(sendOptions);
+	if (problem) return refuse('invalid-options', problem);
+	const bytes =
+		typeof payload === 'string' ? new TextEncoder().encode(payload) : payload;
+	if (bytes.length > MAX_PAYLOAD_BYTES)
+		return refuse(
+			'payload-too-large',
+			`payload is ${bytes.length} bytes, the limit is ${MAX_PAYLOAD_BYTES}`,
+		);
+	let body: Uint8Array;
+	try {
+		body = await encryptPayload(bytes, subscription.keys);
+	} catch (error) {
+		return refuse('invalid-subscription', (error as Error).message);
+	}
+	const url = endpoint.url.href;
+	const headers: Record<string, string> = {
+		authorization: await vapidAuthorization(ctx.vapid, url, ctx.now()),
+		'content-encoding': 'aes128gcm',
+		'content-type': 'application/octet-stream',
+		ttl: String(sendOptions.ttl ?? DEFAULT_TTL),
+	};
+	if (sendOptions.urgency) headers['urgency'] = sendOptions.urgency;
+	if (sendOptions.topic) headers['topic'] = sendOptions.topic;
+	return { url, body, headers };
+}
+
+/**
+ * One POST. A failure is `retryable` with only the error's name: a custom
+ * `fetch` may put the endpoint or a token in its message.
+ */
+async function post(
+	ctx: SendContext,
+	url: string,
+	body: Uint8Array,
+	headers: Record<string, string>,
+): Promise<SendOutcome> {
+	let response: Response;
+	try {
+		response = await ctx.doFetch(url, {
+			method: 'POST',
+			headers,
+			body: body as BodyInit,
+			redirect: 'manual',
+			signal: AbortSignal.timeout(ctx.timeoutMs),
+		});
+	} catch (error) {
+		return {
+			kind: 'retryable',
+			error: error instanceof Error ? error.name : 'Error',
+		};
+	}
+	const outcome = outcomeOf(response, ctx.now());
+	// Free the connection: the body is never read.
+	await response.body?.cancel().catch(() => undefined);
+	return outcome;
 }
 
 /** Map a push service response to an outcome. */

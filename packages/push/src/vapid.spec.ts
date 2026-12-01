@@ -1,11 +1,15 @@
 import { describe, expect, test } from 'bun:test';
+import { createPublicKey, verify } from 'node:crypto';
 import { fromBase64Url } from './base64url';
 import {
 	assertVapidKeys,
 	checkVapidKeys,
 	generateVapidKeys,
+	normalizeVapidKeys,
 	WebPushConfigError,
 } from './keys';
+import { createWebPushSender } from './send';
+import { createTestSubscription } from './testing';
 import { signVapidJwt, vapidAuthorization, verifyVapidJwt } from './vapid';
 
 const subject = 'mailto:ops@example.com';
@@ -100,5 +104,115 @@ describe('VAPID JWT', () => {
 		expect((await verifyVapidJwt(jwt as string, keys.publicKey)).aud).toBe(
 			'https://push.example.com',
 		);
+	});
+});
+
+describe('VAPID JWT, checked with node:crypto', () => {
+	test('the signature is raw r||s over ES256 and verifies independently', async () => {
+		const keys = await generateVapidKeys();
+		const jwt = await signVapidJwt(
+			{ ...keys, subject },
+			'https://push.example.com',
+			new Date('2026-01-01T00:00:00Z'),
+		);
+		const [header, payload, signature] = jwt.split('.') as [
+			string,
+			string,
+			string,
+		];
+		expect(fromBase64Url(signature).length).toBe(64);
+		const point = fromBase64Url(keys.publicKey);
+		const publicKey = createPublicKey({
+			key: {
+				kty: 'EC',
+				crv: 'P-256',
+				x: Buffer.from(point.slice(1, 33)).toString('base64url'),
+				y: Buffer.from(point.slice(33, 65)).toString('base64url'),
+			},
+			format: 'jwk',
+		});
+		const input = Buffer.from(`${header}.${payload}`);
+		const ok = verify(
+			'sha256',
+			input,
+			{ key: publicKey, dsaEncoding: 'ieee-p1363' },
+			Buffer.from(signature, 'base64url'),
+		);
+		expect(ok).toBe(true);
+		// A DER reading of the same bytes must not verify.
+		expect(
+			verify(
+				'sha256',
+				input,
+				{ key: publicKey, dsaEncoding: 'der' },
+				Buffer.from(signature, 'base64url'),
+			),
+		).toBe(false);
+		expect(JSON.parse(Buffer.from(payload, 'base64url').toString())).toEqual({
+			aud: 'https://push.example.com',
+			exp: 1_767_225_600 + 12 * 3600,
+			sub: subject,
+		});
+	});
+});
+
+describe('padded VAPID keys', () => {
+	test('are normalised: the header carries the unpadded public key', async () => {
+		const keys = await generateVapidKeys();
+		const padded = {
+			publicKey: `${keys.publicKey}=`,
+			privateKey: `${keys.privateKey}=`,
+			subject,
+		};
+		expect(normalizeVapidKeys(padded)).toEqual({ ...keys, subject });
+		const header = await vapidAuthorization(
+			padded,
+			'https://push.example.com/x',
+		);
+		expect(header.endsWith(`k=${keys.publicKey}`)).toBe(true);
+
+		const sub = await createTestSubscription();
+		let sent = '';
+		const sender = await createWebPushSender({
+			vapid: padded,
+			fetch: (async (_url: string, init: RequestInit) => {
+				sent = (init.headers as Record<string, string>)[
+					'authorization'
+				] as string;
+				return new Response(null, { status: 201 });
+			}) as unknown as typeof fetch,
+		});
+		expect((await sender.send(sub.subscription, 'x')).kind).toBe('sent');
+		expect(sent).not.toContain('=,');
+		expect(sent.endsWith(`k=${keys.publicKey}`)).toBe(true);
+	});
+});
+
+describe('signVapidJwt lifetime', () => {
+	test.each([0, -1, 1.5, 86_401, Number.NaN])(
+		'refuses lifetimeSeconds %p',
+		async (lifetime) => {
+			const keys = await generateVapidKeys();
+			await expect(
+				signVapidJwt(
+					{ ...keys, subject },
+					'https://push.example.com',
+					new Date(),
+					lifetime,
+				),
+			).rejects.toBeInstanceOf(RangeError);
+		},
+	);
+
+	test('accepts the 24 hour ceiling', async () => {
+		const keys = await generateVapidKeys();
+		await expect(
+			signVapidJwt(
+				{ ...keys, subject },
+				'https://push.example.com',
+				new Date(),
+				86_400,
+			),
+		).resolves.toContain('.');
 	});
 });

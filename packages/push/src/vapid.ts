@@ -16,6 +16,12 @@ export async function signVapidJwt(
 	now: Date = new Date(),
 	lifetimeSeconds: number = VAPID_TOKEN_SECONDS,
 ): Promise<string> {
+	if (
+		!Number.isInteger(lifetimeSeconds) ||
+		lifetimeSeconds < 1 ||
+		lifetimeSeconds > 86_400
+	)
+		throw new RangeError('lifetimeSeconds must be an integer from 1 to 86400');
 	const key = await crypto.subtle.importKey(
 		'jwk',
 		privateJwk(config.privateKey, config.publicKey),

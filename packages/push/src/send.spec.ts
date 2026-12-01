@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { MAX_PAYLOAD_BYTES } from './encrypt';
 import { generateVapidKeys, WebPushConfigError } from './keys';
-import { createWebPushSender, parseRetryAfter } from './send';
+import { createWebPushSender, outcomeOf, parseRetryAfter } from './send';
 import { createFakeWebPushSender, createTestSubscription } from './testing';
 import { verifyVapidJwt } from './vapid';
 
@@ -183,7 +183,7 @@ describe('createWebPushSender', () => {
 		});
 		expect(await sender.send(sub.subscription, 'x')).toEqual({
 			kind: 'retryable',
-			error: 'connect ECONNRESET',
+			error: 'Error',
 		});
 	});
 
@@ -247,5 +247,61 @@ describe('fake sender', () => {
 		expect(fake.sent[0]?.options).toEqual({ topic: 't' });
 		fake.reset();
 		expect(fake.sent).toHaveLength(0);
+	});
+});
+
+describe('timeoutMs', () => {
+	test.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, 1.5])(
+		'refuses %p at creation',
+		async (timeoutMs) => {
+			const keys = await generateVapidKeys();
+			await expect(
+				createWebPushSender({ vapid: { ...keys, subject }, timeoutMs }),
+			).rejects.toBeInstanceOf(WebPushConfigError);
+		},
+	);
+
+	test('a send that outlives it is retryable, and the signal aborts', async () => {
+		const keys = await generateVapidKeys();
+		const sub = await createTestSubscription();
+		let aborted = false;
+		const sender = await createWebPushSender({
+			vapid: { ...keys, subject },
+			timeoutMs: 20,
+			fetch: ((_url: string, init: RequestInit) =>
+				new Promise((_resolve, reject) => {
+					init.signal?.addEventListener('abort', () => {
+						aborted = true;
+						reject(init.signal?.reason);
+					});
+				})) as unknown as typeof fetch,
+		});
+		const outcome = await sender.send(sub.subscription, 'x');
+		expect(aborted).toBe(true);
+		expect(outcome.kind).toBe('retryable');
+		expect('status' in outcome && outcome.status).toBeFalsy();
+	});
+});
+
+describe('408', () => {
+	test('is retryable, not a refusal', () => {
+		expect(outcomeOf(new Response(null, { status: 408 }))).toEqual({
+			kind: 'retryable',
+			status: 408,
+		});
+	});
+});
+
+describe('network failure detail', () => {
+	test('retryable carries the error name, never its message', async () => {
+		const { sender, sub } = await setup(() => {
+			throw new TypeError(
+				'connect to https://push.example.com/send/secret failed',
+			);
+		});
+		expect(await sender.send(sub.subscription, 'x')).toEqual({
+			kind: 'retryable',
+			error: 'TypeError',
+		});
 	});
 });

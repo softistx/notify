@@ -87,7 +87,7 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 
 **Options.**
 
-- `push?: { sender, keys }`. `sender.send(subscription, payload, { ttl, topic })` answers `{ kind: 'sent' | 'gone' | 'retryable' | 'refused' }`; `@softistx/push`'s sender fits as is. `keys` is `{ current: { kid, publicKey } }` or `null`: push is available when it is not `null`. `current` is read on every call, never copied, so a rotating key-ring is followed without a restart. Each subscription keeps the `kid` it was made under.
+- `push?: { sender, keys }`. `sender.send(subscription, payload, { ttl, topic, kid? })`, `kid` being the key the subscription was made under, answers `{ kind: 'sent' | 'gone' | 'retryable' | 'refused' }`; `@softistx/push`'s sender fits as is. `keys` is `{ current: { kid, publicKey } }` or `null`: push is available when it is not `null`. `current` is read on every call, never copied, so a rotating key-ring is followed without a restart. Each subscription keeps the `kid` it was made under.
 - `mail?` and `baseUrl`. `baseUrl` is required with `mail` and must be an https origin (`https://app.example`, no path, query or credentials); both are checked when the service is created and a mistake throws a `TypeError`. A mail link is `new URL(href, baseUrl)`.
 - `defaultLocale` (`'en'`): the locale for a recipient whose contact has none.
 - `checkEndpoint(endpoint)`: refuses a push endpoint before it is stored, answering `{ ok, reason? }`. `@softistx/push`'s `checkEndpoint(endpoint, { allowedHosts })` fits. A refusal is `invalid-subscription`.

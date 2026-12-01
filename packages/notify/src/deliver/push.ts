@@ -104,7 +104,11 @@ export async function deliverPush(
 			expirationTime: subscription.expirationTime,
 		},
 		payload,
-		{ ttl: PUSH_TTL_SECONDS, topic: await topicOf(notice) },
+		{
+			ttl: PUSH_TTL_SECONDS,
+			topic: await topicOf(notice),
+			...(subscription.kid ? { kid: subscription.kid } : {}),
+		},
 	);
 	return settle(context, noticeId, subscription, outcome);
 }

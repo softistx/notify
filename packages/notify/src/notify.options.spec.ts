@@ -145,3 +145,22 @@ describe('list size', () => {
 		expect(await size(500)).toBe(25);
 	});
 });
+
+describe('the kid sent with a push', () => {
+	test('is the key the subscription was made under, across a rotation', async () => {
+		const h = makeNotify({ push: { keys: { kid: 'k1', publicKey: 'pk1' } } });
+		await h.notify.subscribePush(ADA, subscriptionJson(1));
+		h.push?.setKey({ kid: 'k2', publicKey: 'pk2' });
+		await h.notify.subscribePush(ADA, subscriptionJson(2));
+		const notice = await h.notify.notify(ADA, { type: 'comment' });
+		await h.notify.deliver({ noticeId: notice?.id ?? '' });
+		const kids = (h.push?.sent ?? []).map((s) => [
+			s.target.endpoint,
+			s.options.kid,
+		]);
+		expect(kids).toEqual([
+			[subscriptionJson(1).endpoint, 'k1'],
+			[subscriptionJson(2).endpoint, 'k2'],
+		]);
+	});
+});

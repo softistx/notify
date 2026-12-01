@@ -96,6 +96,8 @@ export interface PushTarget {
 export interface PushSendOptions {
 	readonly ttl: number;
 	readonly topic: string;
+	/** The VAPID key id the subscription was made under: sign with that key. Absent when none was recorded. */
+	readonly kid?: string | undefined;
 }
 
 export type PushOutcome =

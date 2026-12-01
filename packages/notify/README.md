@@ -2,7 +2,7 @@
 
 Notifications in one flow: a notice is recorded once and delivered per user preference by type and channel (in-app, Web Push, e-mail).
 
-> **Not published yet.** The core service, its ports and `./testing` are in place; the queues (`./redis`) are in; the MongoDB store (`@softistx/notify-mongo`) lands in a later slice.
+> **Not published yet.** The package is built in `softistx/notify`; its first release comes with the rest of the family.
 
 ## Install
 
@@ -10,7 +10,7 @@ Notifications in one flow: a notice is recorded once and delivered per user pref
 bun add @softistx/notify
 ```
 
-No runtime dependency. The Web Push sender and the mailer are ports you pass in: the result of `@softistx/push`'s `createWebPushSender(...)` is the `sender` as is, and `@softistx/mail`'s `Mailer` fits the mailer structurally. The package imports neither.
+No runtime dependency (`@softistx/redis` and `zod` are optional peers, for `./redis` only). The Web Push sender and the mailer are ports you pass in: the result of `@softistx/push`'s `createWebPushSender(...)` is the `sender` as is, and `@softistx/mail`'s `Mailer` fits the mailer structurally. The package imports neither.
 
 ## Usage
 
@@ -154,7 +154,7 @@ A retryable outcome fails only its own job, and the queue retries it (the provid
 
 ## Documentation
 
-See [docs/](docs/README.md).
+See [docs/](docs/README.md): wiring an app end to end, preferences, key rotation, Redis delivery, the [GraphQL recipe](docs/graphql.md), the [UI wiring](docs/ui.md), troubleshooting and the roadmap.
 
 ## Licence
 

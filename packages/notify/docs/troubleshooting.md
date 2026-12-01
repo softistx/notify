@@ -1,5 +1,108 @@
 # Troubleshooting
 
+Entries are headed by what you will see. The delivery queues have their own at
+the end; the sender's refusals (`@softistx/push`) are in
+[its troubleshooting](https://github.com/softistx/notify/blob/develop/packages/push/docs/troubleshooting.md).
+
+## `NotifyError: push-unavailable`
+
+`subscribePush` ran while `push.keys` is `null` or `push` was not given: no
+VAPID key exists. Create the key file (`push-keys generate`), load it with
+`loadVapidKeyFile` and pass `{ sender, keys: keyRing }`. A UI should show the
+opt-in only when `preferences.get(...).push.available` is true.
+
+```ts
+const keyRing = await loadVapidKeyFile('/run/secrets/push-vapid.json'); // null: no file yet
+```
+
+## `NotifyError: invalid-subscription`
+
+`subscribePush` refused the device. The message says why: no `endpoint`,
+`keys.p256dh` or `keys.auth`; an endpoint that is not an https URL; or a
+`checkEndpoint` that said no (`The endpoint is refused: ...`, usually a host
+outside `allowedHosts`). Log the message (never `keys`), and add the push
+service's host to `allowedHosts` only when it is a real one.
+
+## `NotifyError: unknown-type`
+
+A type that is not in the catalogue reached `notify()` or
+`preferences.update`. Add it to `defineNotices({ types })`, or fix the
+spelling. The check is exact.
+
+## `NotifyError: unknown-channel`
+
+`preferences.update` got a channel other than `inApp`, `push` or `mail`. In a
+GraphQL API map the enum (`IN_APP`...) to the core's ids at the edge.
+
+## `NotifyError: channel-locked`
+
+An update wrote to a channel the type `locked`. Locked channels are always on.
+The whole update is refused and nothing is written: remove that cell from the
+request, and have the UI show the cell read-only.
+
+## `NotifyError: delivery-retryable`
+
+A push or a mail failed in a way worth retrying (the push service answered
+408, 429 or 5xx, timed out, or the mailer threw something other than
+`MailRefused`). `error.retryAfterMs` is set when the service said when to
+retry. Under the Redis workers this fails only that job and the queue retries
+it; a bare `deliver` throws it after the other deliveries ran. Nothing to fix
+unless it never stops: look at the provider.
+
+## Push outcomes: `gone`, `refused`, `retryable`
+
+| Outcome | What the core does | You do |
+| --- | --- | --- |
+| `gone` (404, 410) | deletes the subscription | nothing: the device re-subscribes on its next visit |
+| `refused` | final, the delivery completes, nothing is retried | read the `reason` in `onOutcome`; a `refused` for every device usually means the VAPID key (see the push troubleshooting) or a payload problem |
+| `retryable` | throws `delivery-retryable` | nothing; the queue retries with backoff |
+
+In a delivery report a `refused` with `invalid-url` means `render` returned an
+`href` that is not an app path (`/...`: one leading slash, no `//`, no
+backslash, no whitespace); `payload-too-large` means the push payload still
+exceeded 3993 bytes after the body was cut.
+
+## `skipped`: `channel-off`, `no-verified-email`, `recipient-unreachable`, ...
+
+Not an error: the delivery had nothing to do. `channel-off`: the user turned
+the channel off. `no-verified-email`: `recipients.contact` returned no `email`.
+`recipient-unreachable`: `canReceive` is false or `contact` returned `null`.
+`notice-not-found`: the notice was removed. `mail-unavailable`: no `mail` or
+`baseUrl` was given to `createNotify`.
+
+## `TypeError` at `createNotify`: `mail` and `baseUrl`
+
+`mail` without `baseUrl`, or a `baseUrl` that is not an https origin
+(`https://app.example`, with no path, query or credentials). Mail links are
+`new URL(href, baseUrl)`, never built from `href` alone.
+
+## `StoreFailure`
+
+The store could not answer: a lost connection, a timeout, a refused write.
+`error.cause` holds the driver's error. It is never an absence (an absence is
+`null`). In a delivery job the queue retries it. `instanceof StoreFailure`
+fails when two copies of `@softistx/notify` are installed (an adapter bundled
+its own): make the adapter peer the one the app installed.
+
+## `WebPushConfigError`
+
+Thrown by `createWebPushSender`, `loadVapidKeyFile` or `parseVapidKeyRing`
+with `problems` listing every fault: a bad key, a missing subject, a key file
+that is not valid JSON, or one whose mode is not 0600 (mount a container
+secret with the app's uid). The details are in
+[`@softistx/push`'s troubleshooting](https://github.com/softistx/notify/blob/develop/packages/push/docs/troubleshooting.md).
+
+## The same notice is delivered again, or not at all, after a queue trim
+
+Job ids are `notice-<id>`, `push-<noticeId>-<subscriptionId>` and
+`mail-<noticeId>`. A job id that exists keeps the first job, which is the
+idempotency, for a day or the last 1,000,000 jobs of the queue, whichever
+trims first. An id that is empty, over 256 characters or holds `{` or `}`
+cannot be a queue id: the job id then becomes `<prefix>-<43 characters>`, the
+base64url SHA-256 of the raw id, so a job is not found by `queue.get('notice-<id>')`
+(hash the id the same way, or look it up from the notice id the payload
+carries). Keep your `newId` short and free of braces.
+
 ## A notice was stored but nothing was delivered
 
 No worker is running for `notify-deliver`. `createRedisDispatcher` only adds

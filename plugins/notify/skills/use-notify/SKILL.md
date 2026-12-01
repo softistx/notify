@@ -21,7 +21,20 @@ that matches the app's version**. Read it there, never from memory.
 ```
 node_modules/@softistx/<pkg>/README.md                    API and Traps sections: read before writing code
 node_modules/@softistx/<pkg>/docs/README.md               every guide, and when to read it
+node_modules/@softistx/<pkg>/docs/troubleshooting.md      an error, with its fix
 ```
+
+Pick the package by need:
+
+| Need | Package | Read first |
+| --- | --- | --- |
+| Web Push sender, VAPID key file, `push-keys` CLI | `@softistx/push` | its `docs/guide/sending.md` |
+| Notices, preferences, delivery, queues (`./redis`), fakes (`./testing`) | `@softistx/notify` | its `docs/guide/wiring.md` |
+| MongoDB store | `@softistx/notify-mongo` | its `docs/guide/wiring.md` |
+
+Peers to install with them: `@softistx/mongo`, `mongodb` and `zod` for the
+store; `@softistx/redis` and `zod` for `./redis`. One copy of each package at
+run time (`StoreFailure` and `NotifyError` are tested with `instanceof`).
 
 `references/packages.md` (generated) lists every package with its entry points,
 peers and the docs it ships.
@@ -54,4 +67,23 @@ baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
 - **A store passes `describeNoticeStore`** from `@softistx/notify/testing`
   (with its `breakStore` option when the adapter can be broken).
 
-The notify-mongo and Redis parts are written in softistx/notify#8.
+## Other pieces, where they are documented
+
+- **App wiring end to end** (catalogue, store, queues, key file, mail,
+  service, workers): `@softistx/notify`'s `docs/guide/wiring.md`.
+- **Preferences, sensitive types and locked channels:** its
+  `docs/guide/preferences.md`. **Key rotation:** `docs/guide/key-rotation.md`
+  (`push-keys generate|rotate|prune|public`, `loadVapidKeyFile`).
+- **Background delivery:** `docs/guide/redis.md` (`createRedisDispatcher`,
+  `startNotifyWorkers`, `onFailed`, job ids).
+- **GraphQL:** a recipe, not a package: `docs/graphql.md` has the SDL and the
+  resolvers (`notices`, `markNoticesRead`, `markNoticesSeen`, `subscribePush`,
+  `unsubscribePush`, `notificationPreferences`,
+  `updateNotificationPreferences`; `NotificationChannel` is `IN_APP | PUSH |
+  MAIL`, mapped to `inApp | push | mail`).
+- **UI:** `docs/ui.md`: the `@softistx/alxia-react-router` worker's push
+  helpers and `usePushSubscription`, `@softistx/material`'s `NotificationBell`
+  and `NotificationPreferencesGrid`. The grid takes `locked` as a record of
+  reasons; the core's `locked` is an array on the catalogue.
+- **An error or a refused delivery:** `docs/troubleshooting.md` of the package
+  that threw.

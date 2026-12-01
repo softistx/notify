@@ -12,16 +12,22 @@ Notifications in one flow: a notice stored once, delivered per user preference b
 - Peers: `typescript` `^6.0.3 || ^7.0.0`, `@softistx/redis` `>=0.24.0 <1` (optional), `zod` `>=4.6.5 <5` (optional)
 - Read first: `node_modules/@softistx/notify/README.md` (sections API and Traps)
 - Shipped docs:
-  - `node_modules/@softistx/notify/docs/README.md`: @softistx/notify — documentation
+  - `node_modules/@softistx/notify/docs/README.md`: @softistx/notify: documentation
+  - `node_modules/@softistx/notify/docs/graphql.md`: GraphQL recipe
+  - `node_modules/@softistx/notify/docs/guide/key-rotation.md`: Rotating the VAPID key
+  - `node_modules/@softistx/notify/docs/guide/preferences.md`: Preferences, sensitive types and locked channels
   - `node_modules/@softistx/notify/docs/guide/redis.md`: Background delivery over Redis
+  - `node_modules/@softistx/notify/docs/guide/wiring.md`: Wiring an app end to end
+  - `node_modules/@softistx/notify/docs/roadmap.md`: Roadmap
   - `node_modules/@softistx/notify/docs/troubleshooting.md`: Troubleshooting
+  - `node_modules/@softistx/notify/docs/ui.md`: UI wiring
 
 ## @softistx/notify-mongo
 
 The MongoDB store for @softistx/notify
 
 - Entry points: `@softistx/notify-mongo`
-- Peers: `@softistx/mongo` `>=0.27.0 <1`, `@softistx/notify` `^`, `mongodb` `>=7.0.0 <8`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
+- Peers: `@softistx/mongo` `>=0.27.0 <1`, `@softistx/notify` `^0.0.0`, `mongodb` `>=7.0.0 <8`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
 - Read first: `node_modules/@softistx/notify-mongo/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/notify-mongo/docs/README.md`: @softistx/notify-mongo: documentation

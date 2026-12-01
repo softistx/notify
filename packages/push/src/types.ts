@@ -31,7 +31,7 @@ export interface SendOptions {
 	 * current key signs; an id the ring does not hold is refused as `unknown-key`.
 	 * With a single `vapid` pair the id is ignored.
 	 */
-	kid?: string;
+	kid?: string | undefined;
 }
 
 /** Why a send was refused for good. */

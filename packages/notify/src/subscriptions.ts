@@ -1,5 +1,5 @@
 import { NotifyError } from './errors';
-import type { EndpointCheck, NoticeStore, PushSender } from './ports';
+import type { EndpointCheck, NoticeStore, PushOptions } from './ports';
 import { pushInfo } from './push-state';
 import type {
 	PushSubscriptionJson,
@@ -8,10 +8,37 @@ import type {
 } from './types';
 
 export const MAX_SUBSCRIPTIONS = 10;
+export const MAX_ENDPOINT_LENGTH = 2048;
+export const MAX_USER_AGENT_LENGTH = 512;
+
+const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/;
+
+/** The bytes of a base64url text, or `null` when it is not one. */
+function decode(text: string): Uint8Array | null {
+	if (!BASE64URL.test(text)) return null;
+	try {
+		return Buffer.from(text, 'base64url');
+	} catch {
+		return null;
+	}
+}
+
+/** p256dh is an uncompressed P-256 point (65 bytes, 0x04 first); auth is 16 bytes. */
+function keysAreValid(p256dh: string, auth: string): boolean {
+	const point = decode(p256dh);
+	const secret = decode(auth);
+	return (
+		point !== null &&
+		point.length === 65 &&
+		point[0] === 4 &&
+		secret !== null &&
+		secret.length === 16
+	);
+}
 
 export function createSubscriptions(options: {
 	store: NoticeStore;
-	push: PushSender | undefined;
+	push: PushOptions | undefined;
 	checkEndpoint?: ((endpoint: string) => EndpointCheck) | undefined;
 	clock: () => Date;
 	newId: () => string;
@@ -44,6 +71,18 @@ export function createSubscriptions(options: {
 					'A subscription needs an endpoint, keys.p256dh and keys.auth',
 				);
 			}
+			if (endpoint.length > MAX_ENDPOINT_LENGTH) {
+				throw new NotifyError(
+					'invalid-subscription',
+					`The endpoint is over ${MAX_ENDPOINT_LENGTH} characters`,
+				);
+			}
+			if (!keysAreValid(p256dh, auth)) {
+				throw new NotifyError(
+					'invalid-subscription',
+					'keys.p256dh must be a 65-byte uncompressed P-256 point and keys.auth 16 bytes, both base64url',
+				);
+			}
 			if (new URL(endpoint).protocol !== 'https:') {
 				throw new NotifyError(
 					'invalid-subscription',
@@ -65,7 +104,9 @@ export function createSubscriptions(options: {
 				keys: { p256dh, auth },
 				kid,
 				expirationTime: json.expirationTime ?? null,
-				...(json.userAgent ? { userAgent: json.userAgent } : {}),
+				...(json.userAgent
+					? { userAgent: json.userAgent.slice(0, MAX_USER_AGENT_LENGTH) }
+					: {}),
 				createdAt: clock(),
 				lastSuccessAt: null,
 			};

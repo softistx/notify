@@ -1,4 +1,9 @@
-import type { NoticeStore, Recipients, Render } from './ports';
+import type {
+	ListNoticesQuery,
+	NoticeStore,
+	Recipients,
+	Render,
+} from './ports';
 import type {
 	Notice,
 	NoticeConnection,
@@ -6,7 +11,7 @@ import type {
 	RenderedNotice,
 } from './types';
 
-const MAX_PAGE = 100;
+export const MAX_PAGE = 100;
 const DEFAULT_PAGE = 20;
 
 export interface ListContext {
@@ -18,8 +23,8 @@ export interface ListContext {
 }
 
 /** A page size within 1..100; a missing or non-finite one is 20. */
-export function pageSize(first: number): number {
-	if (!Number.isFinite(first)) return DEFAULT_PAGE;
+export function pageSize(first: number | undefined): number {
+	if (first === undefined || !Number.isFinite(first)) return DEFAULT_PAGE;
 	return Math.min(Math.max(Math.trunc(first), 1), MAX_PAGE);
 }
 
@@ -55,7 +60,7 @@ export async function renderNotices(
 export async function listNotices(
 	context: ListContext,
 	recipient: Recipient,
-	query: { first: number; after?: string; unread?: boolean },
+	query: Omit<ListNoticesQuery, 'first'> & { first?: number },
 ): Promise<NoticeConnection> {
 	const { store } = context;
 	const first = pageSize(query.first);

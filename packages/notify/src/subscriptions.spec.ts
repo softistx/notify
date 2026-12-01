@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { NotifyError } from './errors';
-import { ADA, BOB, makeNotify, subscriptionJson } from './notify.fixtures';
+import {
+	ADA,
+	BOB,
+	fakeKeys,
+	makeNotify,
+	subscriptionJson,
+} from './notify.fixtures';
 
 describe('subscribePush', () => {
 	test('is push-unavailable without a sender or without keys', async () => {
@@ -41,7 +47,7 @@ describe('subscribePush', () => {
 		expect(Object.keys(result).sort()).toEqual(['endpoint', 'id']);
 		const [stored] = await store.listSubscriptions(ADA);
 		expect(stored?.kid).toBe('k2');
-		expect(stored?.keys).toEqual({ p256dh: 'p256dh-1', auth: 'auth-1' });
+		expect(stored?.keys).toEqual(fakeKeys(1));
 	});
 
 	test('the last subscriber owns an endpoint', async () => {

@@ -2,8 +2,8 @@ import type {
 	Dispatcher,
 	Mailer,
 	PushKey,
+	PushOptions,
 	PushOutcome,
-	PushSender,
 	PushSendOptions,
 	PushTarget,
 } from '../ports';
@@ -33,7 +33,7 @@ export interface SentPush {
 	readonly options: PushSendOptions;
 }
 
-/** A `PushSender` that records what it was asked and answers a scripted outcome. */
+/** A `PushOptions` that records what it was asked and answers a scripted outcome. */
 export function createFakePushSender(
 	options: {
 		/** The current key; `null` leaves push unavailable. */
@@ -41,7 +41,7 @@ export function createFakePushSender(
 		/** The outcome for each send; `sent` by default. */
 		outcome?: (target: PushTarget) => PushOutcome;
 	} = {},
-): PushSender & {
+): PushOptions & {
 	readonly sent: SentPush[];
 	/** Rotates the key (or removes it with `null`), as a key-ring would. */
 	setKey(key: PushKey | null): void;

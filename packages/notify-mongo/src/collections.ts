@@ -13,8 +13,8 @@ const at = z.date();
  * it is the monotonic key that breaks a tie between two notices created at the
  * same instant (later-inserted first), since notice ids are random.
  */
-export const notices = defineCollection({
-	name: 'notices',
+export const notifyNotices = defineCollection({
+	name: 'notifyNotices',
 	schema: z.object({
 		_id: z.string(),
 		iss: z.string(),
@@ -33,6 +33,13 @@ export const notices = defineCollection({
 			name: 'recipientNewestFirst',
 			partialFilterExpression: { inApp: true },
 		},
+		{
+			// The bell's hot path: the unread count, "mark all read" and the
+			// unread list read only the unread rows, a small part of the centre.
+			key: { iss: 1, sub: 1, createdAt: -1, seq: -1 },
+			name: 'recipientUnread',
+			partialFilterExpression: { inApp: true, readAt: null },
+		},
 	],
 });
 
@@ -42,8 +49,8 @@ export const notices = defineCollection({
  * switch and `seenUpTo`. `_id` is the recipient's key, so a recipient is one
  * document by construction.
  */
-export const notificationPreferences = defineCollection({
-	name: 'notificationPreferences',
+export const notifyPreferences = defineCollection({
+	name: 'notifyPreferences',
 	schema: z.object({
 		_id: z.string(),
 		iss: z.string(),
@@ -62,8 +69,8 @@ export const notificationPreferences = defineCollection({
  * construction and a replace on it is one atomic write; `id` is the port's id,
  * also unique. `seq` orders subscriptions created at the same instant.
  */
-export const pushSubscriptions = defineCollection({
-	name: 'pushSubscriptions',
+export const notifyPushSubscriptions = defineCollection({
+	name: 'notifyPushSubscriptions',
 	schema: z.object({
 		_id: z.string(),
 		id: z.string(),
@@ -85,9 +92,9 @@ export const pushSubscriptions = defineCollection({
 });
 
 export const noticeCollections = [
-	notices,
-	notificationPreferences,
-	pushSubscriptions,
+	notifyNotices,
+	notifyPreferences,
+	notifyPushSubscriptions,
 ] as const;
 
 function partitionIndex(index: IndexDescription): IndexDescription {
@@ -109,18 +116,21 @@ function partitionedAs<D extends AnyCollectionDefinition>(
 	} as unknown as D;
 }
 
-export const partitionedNotices = partitionedAs(notices, 'partitionedNotices');
-export const partitionedNotificationPreferences = partitionedAs(
-	notificationPreferences,
-	'partitionedNotificationPreferences',
+export const partitionedNotifyNotices = partitionedAs(
+	notifyNotices,
+	'partitionedNotifyNotices',
 );
-export const partitionedPushSubscriptions = partitionedAs(
-	pushSubscriptions,
-	'partitionedPushSubscriptions',
+export const partitionedNotifyPreferences = partitionedAs(
+	notifyPreferences,
+	'partitionedNotifyPreferences',
+);
+export const partitionedNotifyPushSubscriptions = partitionedAs(
+	notifyPushSubscriptions,
+	'partitionedNotifyPushSubscriptions',
 );
 
 export const partitionedNoticeCollections = [
-	partitionedNotices,
-	partitionedNotificationPreferences,
-	partitionedPushSubscriptions,
+	partitionedNotifyNotices,
+	partitionedNotifyPreferences,
+	partitionedNotifyPushSubscriptions,
 ] as const;

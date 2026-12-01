@@ -1,13 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { ADA } from '../notify.fixtures';
 import type { PushOutcome } from '../ports';
+import { jobId } from './ids';
 import { makeQueued, until, useRedis } from './redis.fixtures';
 import type { NotifyJobOutcome } from './workers';
 
 type Queued = Awaited<ReturnType<typeof makeQueued>>;
 const sentCount = (q: Queued) => q.push?.sent.length ?? 0;
 const pushJob = (q: Queued, noticeId: string | undefined) =>
-	`push-${noticeId}-${q.ids[0]}`;
+	jobId('push', noticeId ?? '', q.ids[0] ?? '');
 
 describe('startNotifyWorkers', () => {
 	const redis = useRedis();
@@ -21,7 +22,7 @@ describe('startNotifyWorkers', () => {
 		await until(() => sentCount(q) === 2 && (q.mail?.sent.length ?? 0) === 1);
 		for (const id of q.ids) {
 			expect(
-				await redis.queues.push.get(`push-${noticeId}-${id}`),
+				await redis.queues.push.get(await jobId('push', noticeId, id)),
 			).toBeDefined();
 		}
 		expect(await redis.queues.mail.get(`mail-${noticeId}`)).toBeDefined();
@@ -53,7 +54,7 @@ describe('startNotifyWorkers', () => {
 		q.start();
 		await until(() => calls === 2, 15_000);
 		expect(Date.now() - started).toBeGreaterThanOrEqual(900);
-		const job = await redis.queues.push.get(pushJob(q, notice?.id));
+		const job = await redis.queues.push.get(await pushJob(q, notice?.id));
 		expect(job?.attempt).toBe(2);
 		await q.stopAll();
 	});
@@ -65,7 +66,7 @@ describe('startNotifyWorkers', () => {
 		});
 		const notice = await q.notify.notify(ADA, { type: 'comment' });
 		q.start();
-		const id = pushJob(q, notice?.id);
+		const id = await pushJob(q, notice?.id);
 		await until(async () => (await state(id)) === 'delayed');
 		const job = await redis.queues.push.get(id);
 		expect(job?.attempt).toBe(1);
@@ -89,7 +90,7 @@ describe('startNotifyWorkers', () => {
 			reason: 'bad-payload',
 		});
 		await until(
-			async () => (await state(pushJob(q, notice?.id))) === 'completed',
+			async () => (await state(await pushJob(q, notice?.id))) === 'completed',
 		);
 		expect(sentCount(q)).toBe(1);
 		await q.stopAll();
@@ -106,7 +107,7 @@ describe('startNotifyWorkers', () => {
 			async () => (await q.store.getSubscription(q.ids[0] ?? '')) === null,
 		);
 		await until(
-			async () => (await state(pushJob(q, notice?.id))) === 'completed',
+			async () => (await state(await pushJob(q, notice?.id))) === 'completed',
 		);
 		await q.stopAll();
 	});

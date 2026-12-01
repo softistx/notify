@@ -1,5 +1,6 @@
 import type { Catalogue } from './catalogue';
 import { NotifyError } from './errors';
+import { MAX_PAGE } from './list';
 import type { Dispatcher, NoticeStore } from './ports';
 import { isChannelOn } from './preferences';
 import type { Notice, NoticeInput, Recipient } from './types';
@@ -43,17 +44,33 @@ export function createNotices(options: {
 		},
 
 		/** Returns how many notices changed. */
-		markRead(
+		async markRead(
 			recipient: Recipient,
 			ids: readonly string[] | 'all',
 		): Promise<number> {
-			if (ids !== 'all' && ids.length === 0) return Promise.resolve(0);
+			if (ids !== 'all') {
+				if (ids.length > MAX_PAGE) {
+					throw new NotifyError(
+						'invalid-argument',
+						`markRead takes at most ${MAX_PAGE} ids, or 'all'`,
+					);
+				}
+				if (ids.length === 0) return 0;
+			}
 			return store.markRead(recipient, ids, clock());
 		},
 
-		/** The bell was opened: everything up to `upTo` was seen. Moves forward only. */
-		markSeen(recipient: Recipient, upTo: Date): Promise<void> {
-			return store.advanceSeenUpTo(recipient, upTo);
+		/** The bell was opened: everything up to `upTo` was seen. Moves forward only; a future date counts as now, an invalid one throws `invalid-argument`. */
+		async markSeen(recipient: Recipient, upTo: Date): Promise<void> {
+			if (!(upTo instanceof Date) || Number.isNaN(upTo.getTime())) {
+				throw new NotifyError(
+					'invalid-argument',
+					'markSeen needs a valid Date',
+				);
+			}
+			// A date in the future would hide every notice to come: clamp it to now.
+			const now = clock();
+			await store.advanceSeenUpTo(recipient, upTo > now ? now : upTo);
 		},
 	};
 }

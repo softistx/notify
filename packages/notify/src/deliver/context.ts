@@ -3,7 +3,7 @@ import type {
 	Contact,
 	Mailer,
 	NoticeStore,
-	PushSender,
+	PushOptions,
 	Recipients,
 	Render,
 } from '../ports';
@@ -25,13 +25,28 @@ export interface DeliveryReport {
 }
 
 /** What the delivery could not do and did not throw for. */
-export interface NotifyWarning {
-	/** The push went out, but the store could not record it. */
-	readonly code: 'subscription-success-not-recorded';
-	readonly noticeId: string;
-	readonly subscriptionId: string;
-	readonly error: unknown;
-}
+export type NotifyWarning =
+	| {
+			/** The push went out, but the store could not record it. */
+			readonly code: 'subscription-success-not-recorded';
+			readonly noticeId: string;
+			readonly subscriptionId: string;
+			readonly error: unknown;
+	  }
+	| {
+			/** The subscription was deleted: the sender found its key or shape unusable, or it expired. */
+			readonly code: 'subscription-removed';
+			readonly noticeId: string;
+			readonly subscriptionId: string;
+			readonly reason: 'unknown-key' | 'invalid-subscription' | 'expired';
+	  }
+	| {
+			/** The push service or the sender refused the push for good; the subscription is kept. */
+			readonly code: 'push-refused';
+			readonly noticeId: string;
+			readonly subscriptionId: string;
+			readonly reason: string;
+	  };
 
 /** What every delivery step needs; plain functions take it as their first argument. */
 export interface DeliveryContext {
@@ -39,7 +54,7 @@ export interface DeliveryContext {
 	readonly store: NoticeStore;
 	readonly render: Render;
 	readonly recipients: Recipients;
-	readonly push: PushSender | undefined;
+	readonly push: PushOptions | undefined;
 	readonly mail: Mailer | undefined;
 	/** The https origin mail links are resolved against. */
 	readonly baseUrl: string | undefined;
@@ -53,6 +68,15 @@ export interface LoadedNotice {
 	readonly contact: Contact | null;
 	readonly preview: boolean;
 	readonly on: (channel: ChannelId) => boolean;
+}
+
+/** Tells the app's hook; a hook that throws is never the delivery's failure. */
+export function warn(context: DeliveryContext, warning: NotifyWarning): void {
+	try {
+		context.onWarning?.(warning);
+	} catch {
+		// A hook that throws is not the delivery's failure.
+	}
 }
 
 export const skipped = (reason: string): DeliveryOutcome => ({

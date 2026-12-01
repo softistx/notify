@@ -21,7 +21,7 @@ const catalogue = defineNotices({
 const view = await notify.preferences.get({ iss, sub });
 // view.value.comment.push  -> true (effective choice, locked channels are true)
 // view.showPreviews        -> false until the user turns them on
-// view.push                -> { available, publicKey, keyId }
+// view.push                -> { available, publicKey, kid }
 
 await notify.preferences.update(
 	{ iss, sub },

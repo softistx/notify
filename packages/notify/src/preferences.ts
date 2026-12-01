@@ -1,6 +1,6 @@
 import { BUILT_IN_DEFAULTS, type Catalogue } from './catalogue';
 import { NotifyError } from './errors';
-import type { NoticeStore, PushSender } from './ports';
+import type { NoticeStore, PushOptions } from './ports';
 import { pushInfo } from './push-state';
 import {
 	CHANNEL_IDS,
@@ -9,23 +9,26 @@ import {
 	type StoredPreferences,
 } from './types';
 
-export type PreferenceValue = Record<string, Record<ChannelId, boolean>>;
+export type PreferenceValue<T extends string = string> = Record<
+	T,
+	Record<ChannelId, boolean>
+>;
 
-export interface PreferencesView {
+export interface PreferencesView<T extends string = string> {
 	/** The effective choice for every type and channel: a locked channel is `true`. */
-	readonly value: PreferenceValue;
+	readonly value: PreferenceValue<T>;
 	readonly showPreviews: boolean;
 	readonly push: {
 		readonly available: boolean;
 		readonly publicKey: string | null;
-		readonly keyId: string | null;
+		readonly kid: string | null;
 	};
 }
 
-export interface PreferencesUpdate {
+export interface PreferencesUpdate<T extends string = string> {
 	/** `null` removes the user's choice, back to the default. */
 	readonly value?: Readonly<
-		Record<string, Readonly<Partial<Record<ChannelId, boolean | null>>>>
+		Partial<Record<T, Readonly<Partial<Record<ChannelId, boolean | null>>>>>
 	>;
 	readonly showPreviews?: boolean;
 }
@@ -64,6 +67,13 @@ function planChanges(
 		const definition = catalogue.types[type];
 		if (!definition)
 			throw new NotifyError('unknown-type', `Unknown type "${type}"`);
+		if (channels === undefined) continue;
+		if (channels === null || typeof channels !== 'object') {
+			throw new NotifyError(
+				'invalid-argument',
+				`The choices of type "${type}" must be an object of channels`,
+			);
+		}
 		for (const [channel, value] of Object.entries(channels)) {
 			if (!CHANNEL_IDS.includes(channel as ChannelId)) {
 				throw new NotifyError(
@@ -87,7 +97,7 @@ function planChanges(
 export function createPreferences(options: {
 	catalogue: Catalogue;
 	store: NoticeStore;
-	push: PushSender | undefined;
+	push: PushOptions | undefined;
 }) {
 	const { catalogue, store, push } = options;
 	async function get(recipient: Recipient): Promise<PreferencesView> {
@@ -104,7 +114,7 @@ export function createPreferences(options: {
 		return {
 			value,
 			showPreviews: stored?.showPreviews ?? false,
-			push: { available, publicKey, keyId: kid },
+			push: { available, publicKey, kid },
 		};
 	}
 

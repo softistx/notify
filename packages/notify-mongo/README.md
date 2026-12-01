@@ -30,9 +30,9 @@ const notify = createNotify({
 | --- | --- |
 | `createNoticeStore(db, { partition? })` | The `NoticeStore` over a driver `Db`. Connects to nothing at construction. |
 | `syncNoticeStore(db, { partition?, ...SyncOptions })` | Creates the three collections, their validators and their indexes, and reports what it changed. A second run sends nothing. |
-| `notices`, `notificationPreferences`, `pushSubscriptions` | The collection definitions, for `@softistx/mongo`'s `syncAll(db)` in an application that deploys with it. |
+| `notifyNotices`, `notifyPreferences`, `notifyPushSubscriptions` | The collection definitions, for `@softistx/mongo`'s `syncAll(db)` in an application that deploys with it. |
 | `PartitionOption` | The type of the `{ partition? }` option both functions take. |
-| `partitionedNotices`, `partitionedNotificationPreferences`, `partitionedPushSubscriptions`, `noticeCollections`, `partitionedNoticeCollections` | The partitioned layout's definitions and the two sets. |
+| `partitionedNotifyNotices`, `partitionedNotifyPreferences`, `partitionedNotifyPushSubscriptions`, `noticeCollections`, `partitionedNoticeCollections` | The partitioned layout's definitions and the two sets. |
 
 The store passes `describeNoticeStore` from `@softistx/notify/testing`, against a real MongoDB, outages included.
 
@@ -40,17 +40,18 @@ The store passes `describeNoticeStore` from `@softistx/notify/testing`, against 
 
 | Collection | Holds |
 | --- | --- |
-| `notices` | One document per notice. `_id` is the notice id. |
-| `notificationPreferences` | One document per recipient, `_id` its key: only the overrides, `showPreviews` and `seenUpTo`. Defaults are never stored. |
-| `pushSubscriptions` | One document per device. `_id` is the **endpoint**, `id` the port's id. |
+| `notifyNotices` | One document per notice. `_id` is the notice id. |
+| `notifyPreferences` | One document per recipient, `_id` its key: only the overrides, `showPreviews` and `seenUpTo`. Defaults are never stored. |
+| `notifyPushSubscriptions` | One document per device. `_id` is the **endpoint**, `id` the port's id. |
 
 ### Indexes
 
 | Collection | Index | Serves |
 | --- | --- | --- |
-| `notices` | `recipientNewestFirst`: `{ iss, sub, createdAt: -1, seq: -1 }`, partial on `inApp: true` | `listNotices` (read and unread, the cursor), `countUnread`, `markRead` (the unread filter runs over the same key) |
-| `pushSubscriptions` | `idUnique`: `{ id: 1 }`, unique | `getSubscription`, `deleteSubscription`, `markSubscriptionSuccess` |
-| `pushSubscriptions` | `recipientOldest`: `{ iss, sub, createdAt: 1, seq: 1 }` | `listSubscriptions` |
+| `notifyNotices` | `recipientNewestFirst`: `{ iss, sub, createdAt: -1, seq: -1 }`, partial on `inApp: true` | `listNotices` (read and unread, the cursor), `countUnread`, `markRead` (the unread filter runs over the same key) |
+| `notifyNotices` | `recipientUnread`: the same key, partial on `inApp: true` and `readAt: null` | `countUnread`, `markRead` and the unread listing, which touch only the unread rows |
+| `notifyPushSubscriptions` | `idUnique`: `{ id: 1 }`, unique | `getSubscription`, `deleteSubscription`, `markSubscriptionSuccess` |
+| `notifyPushSubscriptions` | `recipientOldest`: `{ iss, sub, createdAt: 1, seq: 1 }` | `listSubscriptions` |
 
 An endpoint is unique because it is the `_id`; no second index is needed.
 

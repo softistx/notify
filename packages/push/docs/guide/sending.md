@@ -152,9 +152,8 @@ async function deliver(sub: PushSubscriptionData, text: string): Promise<SendOut
   sender key pair for every message.
 - `TTL`, and `Urgency` and `Topic` when set.
 
-The lower-level pieces are exported: `signVapidJwt`, `verifyVapidJwt`,
-`vapidAuthorization` and the constant `VAPID_TOKEN_SECONDS`; `MAX_PAYLOAD_BYTES`
-is the size limit; `parseRetryAfter` and `outcomeOf` are the response mapping.
+The lower-level pieces are exported: `signVapidJwt`, `verifyVapidJwt` and the
+constant `VAPID_TOKEN_SECONDS`; `MAX_PAYLOAD_BYTES` is the size limit.
 
 ## 6. Tests
 

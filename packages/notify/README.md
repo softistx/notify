@@ -68,17 +68,17 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 
 **Catalogue.** `defineNotices({ types })`. Each type takes `sensitive?`, `locked?: ChannelId[]` and `defaults?: Partial<Record<ChannelId, boolean>>`. `ChannelId` is `'inApp' | 'push' | 'mail'`. Built-in defaults: in-app on, push on, mail off; previews off. A locked channel is always on and a write to it is refused.
 
-**`createNotify({ catalogue, store, dispatcher, render, recipients, push?, mail?, baseUrl?, defaultLocale?, checkEndpoint?, onWarning?, clock?, newId? })`** returns:
+**`createNotify({ catalogue, store, dispatcher, render, recipients, push?, mail?, baseUrl?, defaultLocale?, checkEndpoint?, onWarning?, clock?, newId? })`** returns the service below. `createNotify<T>` infers the type ids `T` from the catalogue (`defineNotices` keeps them as literals), so `notify(recipient, { type: 'nope' })` does not compile; `render` gets a `Notice<T>` and `preferences.update` takes `PreferencesUpdate<T>`. A catalogue typed `string` keeps every id open.
 
 | Member | What it does |
 | --- | --- |
 | `notify(recipient, { type, ref?, data? })` | Stores the notice, then enqueues `{ noticeId }`. `null` when the user turned every channel off. |
-| `notices.list(recipient, { first, after?, unread? })` | `{ items, pageInfo, unreadCount, seenUpTo }`, newest first, rendered for the in-app centre. |
-| `markRead(recipient, ids \| 'all')` | Returns how many changed. |
-| `markSeen(recipient, upTo)` | Moves `seenUpTo` forward only; reads nothing. |
-| `preferences.get(recipient)` | `{ value, showPreviews, push: { available, publicKey, keyId } }`; `value[type][channel]` is the effective choice. |
+| `notices.list(recipient, { first?, after?, unread? })` | `{ items, pageInfo, unreadCount, seenUpTo }`, newest first, rendered for the in-app centre. |
+| `markRead(recipient, ids \| 'all')` | Returns how many changed. At most 100 ids (more is `invalid-argument`); `'all'` has no limit. |
+| `markSeen(recipient, upTo)` | Moves `seenUpTo` forward only; reads nothing. A future date counts as now; an invalid `Date` is `invalid-argument`. |
+| `preferences.get(recipient)` | `{ value, showPreviews, push: { available, publicKey, kid } }`; `value[type][channel]` is the effective choice. |
 | `preferences.update(recipient, { value?, showPreviews? })` | `null` clears a choice. |
-| `subscribePush(recipient, json)` | Stores a device from `PushSubscription.toJSON()`. Returns `{ id, endpoint }`, never the keys. |
+| `subscribePush(recipient, json)` | Stores a device from `PushSubscription.toJSON()`. Returns `{ id, endpoint }`, never the keys. Refused as `invalid-subscription`: an endpoint over 2048 characters, a `p256dh` that is not a 65-byte uncompressed P-256 point, an `auth` that is not 16 bytes (both base64url). The `userAgent` is cut to 512 characters. |
 | `unsubscribePush(recipient, endpoint)` | `true` when one was removed. |
 | `planDelivery(noticeId)` | `{ push: subscriptionId[], mail: boolean }`, or `null` when the notice is gone or the recipient cannot be reached. What a queue worker fans out. |
 | `deliver({ noticeId })` | Runs the plan, then each delivery. Returns a `DeliveryReport`. |
@@ -86,7 +86,7 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 
 **Options.**
 
-- `push?: { sender, keys }`. `sender.send(subscription, payload, { ttl, topic, kid? })`, `kid` being the key the subscription was made under, answers `{ kind: 'sent' | 'gone' | 'retryable' | 'refused' }`; `@softistx/push`'s sender fits as is. `keys` is `{ current: { kid, publicKey } }` or `null`: push is available when it is not `null`. `current` is read on every call, never copied, so a rotating key-ring is followed without a restart. Each subscription keeps the `kid` it was made under.
+- `push?: { sender, keys }`. `sender.send(subscription, payload, { ttl, topic, kid? })`, `kid` being the key the subscription was made under, answers `{ kind: 'sent' | 'gone' | 'retryable' | 'refused' }`; `@softistx/push`'s sender fits as is. `keys` is `{ current: { kid, publicKey } }` or `null` (pass the same ring object to the sender's `keyRing` and to `keys`, so both see a rotation together): push is available when it is not `null`. `current` is read on every call, never copied, so a rotating key-ring is followed without a restart. Each subscription keeps the `kid` it was made under.
 - `mail?` and `baseUrl`. `baseUrl` is required with `mail` and must be an https origin (`https://app.example`, no path, query or credentials); both are checked when the service is created and a mistake throws a `TypeError`. A mail link is `new URL(href, baseUrl)`.
 - `defaultLocale` (`'en'`): the locale for a recipient whose contact has none.
 - `checkEndpoint(endpoint)`: refuses a push endpoint before it is stored, answering `{ ok, reason? }`. `@softistx/push`'s `checkEndpoint(endpoint, { allowedHosts })` fits. A refusal is `invalid-subscription`.
@@ -94,9 +94,9 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 
 **Ports.** `NoticeStore` (notices, preferences, push subscriptions), `Dispatcher { enqueue(job) }`, `Mailer { send(message) }`, `Recipients { contact(recipient) }` and `Render`. The store's `upsertSubscription` replaces any subscription on the same endpoint, whoever owns it, in one atomic step.
 
-**Exported names.** Values: `defineNotices`, `createNotify`, `NotifyError`, `StoreFailure`, `CHANNEL_IDS` (`['inApp', 'push', 'mail']`), `PUSH_TTL_SECONDS` (86400) and `MAX_PAYLOAD_BYTES` (3993). Types: `Catalogue`, `NoticeTypeDefinition`, `PreferencesView`, `PreferencesUpdate`, `DeliveryReport` (`{ noticeId, push: DeliveryOutcome[], mail: DeliveryOutcome | null }`), `DeliveryOutcome` (`sent`, `gone`, `refused` or `skipped`, the last two with a `reason`) and `NotifyWarning` (`{ code: 'subscription-success-not-recorded', noticeId, subscriptionId, error }`, the only code today), beside the port and record types.
+**Exported names.** Values: `defineNotices`, `createNotify`, `NotifyError`, `StoreFailure`, `CHANNEL_IDS` (`['inApp', 'push', 'mail']`), `PUSH_TTL_SECONDS` (86400) and `MAX_PAYLOAD_BYTES` (3993). Types: `Catalogue`, `NoticeTypeDefinition`, `PreferencesView`, `PreferencesUpdate`, `DeliveryReport` (`{ noticeId, push: DeliveryOutcome[], mail: DeliveryOutcome | null }`), `DeliveryOutcome` (`sent`, `gone`, `refused` or `skipped`, the last two with a `reason`) and `NotifyWarning` (`subscription-success-not-recorded`, `subscription-removed` with a `reason` of `unknown-key`, `invalid-subscription` or `expired`, and `push-refused` with the sender's `reason`; each with `noticeId` and `subscriptionId`), beside the port and record types.
 
-**Errors.** `NotifyError` with a `code`: `push-unavailable`, `invalid-subscription`, `unknown-type`, `unknown-channel`, `channel-locked`, `delivery-retryable` (with `retryAfterMs` when known). `StoreFailure` is what a store adapter throws for a failure; an absence is `null`.
+**Errors.** `NotifyError` with a `code`: `push-unavailable`, `invalid-subscription`, `unknown-type`, `unknown-channel`, `channel-locked`, `invalid-argument`, `delivery-retryable` (with `retryAfterMs` when known). `StoreFailure` is what a store adapter throws for a failure; an absence is `null`.
 
 **Delivery.** A push goes to each subscription when the type's push is on and the recipient `canReceive`; mail goes to the verified address only. Outcomes: sent; gone (404/410: the subscription is deleted); refused (final, completes); retryable (throws `delivery-retryable` after the other deliveries ran). The payload is `{ title, body?, url, tag }` with tag `type:ref` (the notice id when there is no ref), TTL 86400 s, and a topic of 32 characters from the SHA-256 of the tag. It holds at most 3993 bytes: a longer body is cut on a code point and ends with `…`; if it still does not fit, the delivery is refused (`payload-too-large`).
 
@@ -133,7 +133,7 @@ await workers.stop({ grace: '10s' }); // on shutdown
 | `notifyDeliverQueue`, `notifyPushQueue`, `notifyMailQueue`, `notifyQueueDefinitions` | The queue definitions: 5 attempts, backoff doubling from 30 s to 30 min, finished jobs kept a day or the last 1,000,000. `defineNotifyQueues({ attempts, backoff })` builds them with other values. Give them to `defineRedis({ queues })`. |
 | `bindNotifyQueues(client)` | The three queues bound by hand to a Bun `RedisClient`, no prefix. |
 | `createRedisDispatcher(queues, { priority? })` | A `Dispatcher` that adds job `notice-<id>` to `notify-deliver`; adding it again keeps the first. |
-| `startNotifyWorkers(notify, queues, { concurrency?, onOutcome?, onFailed?, onRetry?, onError? })` | `notify-deliver` plans once and adds `push-<noticeId>-<subscriptionId>` per device and `mail-<noticeId>`; the push and mail workers deliver. Returns `{ stop({ grace? }) }`. `onOutcome` gets a `NotifyJobOutcome` (`{ queue: 'push' | 'mail', noticeId, subscriptionId?, outcome }`). |
+| `startNotifyWorkers(notify, queues, { concurrency?, onOutcome?, onFailed?, onRetry?, onError? })` | `notify-deliver` plans once and adds `push-<hash of noticeId and subscriptionId>` per device and `mail-<noticeId>`; the push and mail workers deliver. Returns `{ stop({ grace? }) }`. `onOutcome` gets a `NotifyJobOutcome` (`{ queue: 'push' | 'mail', noticeId, subscriptionId?, outcome }`). |
 
 A retryable outcome fails only its own job, and the queue retries it (the provider's `retryAfterMs` sets the wait, 1 s to 30 min); `refused` and `skipped` are final and reach `onOutcome`. A job that spends its attempts stays `failed` for 7 days (`queue.retry(id)` runs it again) and reaches `onFailed` (`console.error` without one); `onRetry` sees each retry and `onError` the worker's own errors (`console.error` by default). See the [guide](docs/guide/redis.md).
 
@@ -144,6 +144,7 @@ A retryable outcome fails only its own job, and the queue retries it (the provid
 - **The user's `inApp` choice is fixed when the notice is recorded.** A notice recorded while in-app was off never appears in the centre, even if it is turned on later.
 - **A retried `deliver` re-sends the channels that already went out.** It runs the whole plan again, so a second push can reach a device that got the first, and a mail the idempotency key does not absorb goes twice. In workers, call `planDelivery` once and enqueue `deliverPush` per subscription and `deliverMail` as jobs of their own.
 - **A push that went out is never retried for a bookkeeping failure.** If the store cannot record the success (`markSubscriptionSuccess`), `deliver` still answers `sent` and calls `onWarning` with `subscription-success-not-recorded`; without a hook it is swallowed.
+- **A subscription the sender can never reach is deleted.** A `refused` push with the reason `unknown-key` or `invalid-subscription`, and a subscription whose `expirationTime` has passed, are deleted like a `gone` one and reported as `subscription-removed`. Any other refusal (a 403, say) keeps the subscription and is reported as `push-refused`.
 - **`mail` without `baseUrl` throws at creation**, and so does a `baseUrl` that is not an https origin. A mail link is never built from the rendered `href` alone.
 - **`preview: false` is the app's job to word.** The core removes the body but cannot invent a generic title; `render` must return one.
 - **The mail idempotency key is `notice-<id>`.** A mailer that deduplicates sends a retried notice once.

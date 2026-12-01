@@ -60,6 +60,9 @@ const push = keyRing
 	: undefined;
 ```
 
+Pass the same `keyRing` object to the sender and to `keys`, never two copies of
+it, so both see a rotation together.
+
 The file must be mode 0600 and owned by the app's uid in a container. Rotation
 is in [Key rotation](key-rotation.md).
 

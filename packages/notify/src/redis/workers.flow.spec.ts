@@ -3,6 +3,7 @@ import { defineRedis, openRedis } from '@softistx/redis';
 import { startTestRedis } from '@softistx/redis/testing';
 import { ADA } from '../notify.fixtures';
 import { createRedisDispatcher } from './dispatcher';
+import { jobId } from './ids';
 import {
 	defineNotifyQueues,
 	type NotifyQueues,
@@ -31,10 +32,15 @@ describe('workers: delivery flow', () => {
 		});
 		await until(
 			async () =>
-				(await state(`push-${notice?.id}-${q.ids[0]}`)) === 'completed',
+				(await state(await jobId('push', notice?.id ?? '', q.ids[0] ?? ''))) ===
+				'completed',
 		);
 		expect(
-			(await redis.queues.push.get(`push-${notice?.id}-${q.ids[0]}`))?.attempt,
+			(
+				await redis.queues.push.get(
+					await jobId('push', notice?.id ?? '', q.ids[0] ?? ''),
+				)
+			)?.attempt,
 		).toBe(1);
 		await q.stopAll();
 	});
@@ -78,7 +84,9 @@ describe('workers: delivery flow', () => {
 		await until(() => entered);
 		await worker.stop({ grace: '5s' });
 		expect(finished).toBe(true);
-		expect(await state(`push-${notice?.id}-${q.ids[0]}`)).toBe('completed');
+		expect(
+			await state(await jobId('push', notice?.id ?? '', q.ids[0] ?? '')),
+		).toBe('completed');
 	});
 
 	test('a null plan completes the deliver job and adds no push or mail job', async () => {
@@ -176,11 +184,13 @@ describe('workers: failures with a short backoff', () => {
 		await until(() => failed.length === 1);
 		expect(failed[0]).toMatchObject({
 			queue: 'push',
-			id: `push-${notice?.id}-${q.ids[0]}`,
+			id: await jobId('push', notice?.id ?? '', q.ids[0] ?? ''),
 			attempt: 2,
 		});
 		expect(retried).toHaveLength(1);
-		expect(await state(`push-${notice?.id}-${q.ids[0]}`)).toBe('failed');
+		expect(
+			await state(await jobId('push', notice?.id ?? '', q.ids[0] ?? '')),
+		).toBe('failed');
 		await q.stopAll();
 	});
 

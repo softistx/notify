@@ -10,11 +10,11 @@ export interface Recipient {
 }
 
 /** A stored notice. Structured data, never rendered text: the app renders it. */
-export interface Notice {
+export interface Notice<T extends string = string> {
 	readonly id: string;
 	readonly iss: string;
 	readonly sub: string;
-	readonly type: string;
+	readonly type: T;
 	readonly ref: string | null;
 	readonly data: Readonly<Record<string, unknown>>;
 	/** Whether the in-app centre shows it (the user's `inApp` choice when it was recorded). */
@@ -24,8 +24,8 @@ export interface Notice {
 }
 
 /** What the app hands to `notify`. */
-export interface NoticeInput {
-	readonly type: string;
+export interface NoticeInput<T extends string = string> {
+	readonly type: T;
 	readonly ref?: string | null;
 	readonly data?: Readonly<Record<string, unknown>>;
 }
@@ -63,9 +63,9 @@ export interface StoredPreferences {
 }
 
 /** A notice as the in-app centre shows it. */
-export interface RenderedNotice {
+export interface RenderedNotice<T extends string = string> {
 	readonly id: string;
-	readonly type: string;
+	readonly type: T;
 	readonly title: string;
 	readonly body?: string;
 	readonly href?: string;
@@ -73,8 +73,8 @@ export interface RenderedNotice {
 	readonly readAt: Date | null;
 }
 
-export interface NoticeConnection {
-	readonly items: readonly RenderedNotice[];
+export interface NoticeConnection<T extends string = string> {
+	readonly items: readonly RenderedNotice<T>[];
 	readonly pageInfo: {
 		readonly hasNextPage: boolean;
 		readonly endCursor: string | null;

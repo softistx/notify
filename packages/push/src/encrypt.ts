@@ -3,6 +3,7 @@ import { concat, fromBase64Url, toBase64Url } from './base64url';
 const encoder = new TextEncoder();
 
 /** Largest plaintext one 4096-byte record carries (RFC 8291 section 4). */
+// Twin of MAX_PAYLOAD_BYTES in @softistx/notify (src/preview.ts): keep both equal.
 export const MAX_PAYLOAD_BYTES = 3993;
 
 /** Record size announced in the header; push services accept up to 4096. */

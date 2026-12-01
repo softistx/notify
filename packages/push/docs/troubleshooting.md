@@ -112,7 +112,6 @@ The push service found the body too large. Keep the payload well under the 3993-
 
 - `encryptPayload` / `encryptFor`: `TypeError: p256dh must be a 65-byte uncompressed point`, `auth must be 16 bytes`, `RangeError: payload is over 3993 bytes`. `send` turns the first two into `invalid-subscription` and the third into `payload-too-large`.
 - `verifyVapidJwt`: `not a JWT`, `bad signature` (wrong key or tampered token), `alg is not ES256`.
-- `fromBase64Url`: `TypeError: not base64url`.
 
 ## `refused` / `rejected` with `status: 400`
 

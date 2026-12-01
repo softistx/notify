@@ -30,10 +30,16 @@ export const render: Render = (notice, { preview }) =>
 			}
 		: { title: 'You have a notification', body: 'hidden', href: '/inbox' };
 
+/** Well-formed fake keys: a 65-byte point (0x04 first) and a 16-byte secret, base64url. Not on the curve. */
+export const fakeKeys = (n: number) => ({
+	p256dh: Buffer.from([4, ...new Array(64).fill(n)]).toString('base64url'),
+	auth: Buffer.alloc(16, n).toString('base64url'),
+});
+
 export const subscriptionJson = (n: number) => ({
 	endpoint: `https://push.example/device-${n}`,
 	expirationTime: null,
-	keys: { p256dh: `p256dh-${n}`, auth: `auth-${n}` },
+	keys: fakeKeys(n),
 });
 
 /** A service on the in-memory fakes, a clock that ticks one second per call. */

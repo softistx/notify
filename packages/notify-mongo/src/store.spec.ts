@@ -30,8 +30,8 @@ describeNoticeStore(
 	async () => {
 		await server.clearFailures();
 		await Promise.all(
-			['notices', 'notificationPreferences', 'pushSubscriptions'].map((name) =>
-				db().collection(name).deleteMany({}),
+			['notifyNotices', 'notifyPreferences', 'notifyPushSubscriptions'].map(
+				(name) => db().collection(name).deleteMany({}),
 			),
 		);
 		return createNoticeStore(db());
@@ -50,9 +50,9 @@ describeNoticeStore(
 		await syncNoticeStore(db(), { partition: 'a' });
 		await Promise.all(
 			[
-				'partitionedNotices',
-				'partitionedNotificationPreferences',
-				'partitionedPushSubscriptions',
+				'partitionedNotifyNotices',
+				'partitionedNotifyPreferences',
+				'partitionedNotifyPushSubscriptions',
 			].map((name) => db().collection(name).deleteMany({})),
 		);
 		return createNoticeStore(db(), { partition: 'a' });

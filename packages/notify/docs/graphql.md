@@ -55,7 +55,7 @@ type PushDevice {
 type PushAvailability {
   available: Boolean!
   publicKey: String
-  keyId: String
+  kid: String
 }
 
 type NotificationPreference {
@@ -224,7 +224,8 @@ Notes:
   is refused whole with the code `channel-locked`, and a type or channel the
   catalogue does not know with `unknown-type`.
 - `subscribePush` answers `push-unavailable` while no VAPID key exists and
-  `invalid-subscription` for a malformed, non-https or refused endpoint.
+  `invalid-subscription` for a malformed, non-https or refused endpoint, or
+  keys of the wrong size.
 - `notices` returns the cursor as the notice id; pass the last `endCursor`
   back as `after`.
 - Cap `first` in the resolver, as above: the core does not.

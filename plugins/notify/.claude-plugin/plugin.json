@@ -1,0 +1,8 @@
+{
+	"name": "notify",
+	"displayName": "notify",
+	"description": "For applications that use @softistx/notify and its sibling packages: a skill that picks the package by need and points at the README and docs each package ships. An agent upgrades an app between two versions from the CHANGELOG.",
+	"author": {
+		"name": "softistx"
+	}
+}

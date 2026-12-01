@@ -54,7 +54,6 @@ jobs:
         run: bun run verify:artifacts
       # `scripts/publish.ts` hands `bun publish` a throwaway bunfig holding
       # $NPM_TOKEN (the softistx org secret; no `environment:`).
-      # 
       - name: Publish to npmjs
         run: bun run scripts/publish.ts
         env:

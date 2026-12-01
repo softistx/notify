@@ -33,8 +33,8 @@ import { type Tarball, tarballProblems } from './tarball';
  *     re-creating. A package self-references through its `name` and `exports`.
  *   - a **license other than MIT, or no `LICENSE` in the tarball**. npm only
  *     ships the `LICENSE` in the package's own directory, never the root's.
- *   - a **`files` entry the tarball does not hold**. `@softistx/janus-mail` ships
- *     `mails/`, a folder its build writes outside `dist/` and its
+ *   - a **`files` entry the tarball does not hold**. A package that ships
+ *     a folder its build writes outside `dist/` and its
  *     `.gitignore` keeps out of the repository: an unbuilt folder, or a packer
  *     that honours that `.gitignore`, would publish a package whose every
  *     default e-mail fails.

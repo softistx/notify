@@ -88,6 +88,29 @@ const describeNoticeListing: Suite = (get) => {
 			expect(unread.map((n) => n.id)).toEqual([c.id, a.id]);
 		});
 
+		test('an unread cursor pages through same-instant notices without skipping or repeating', async () => {
+			const same = at(700);
+			const rows = [1, 2, 3, 4].map(() => notice(ADA, { createdAt: same }));
+			for (const n of rows) await get().insertNotice(n);
+			await get().markRead(ADA, [rows[2]?.id ?? ''], at(800));
+			const seen: string[] = [];
+			let after: string | undefined;
+			for (let page = 0; page < 4; page += 1) {
+				const got = await get().listNotices(ADA, {
+					first: 1,
+					unread: true,
+					...(after !== undefined && { after }),
+				});
+				const row = got[0];
+				if (!row) break;
+				seen.push(row.id);
+				after = row.id;
+			}
+			expect(seen).toEqual(
+				[rows[3], rows[1], rows[0]].flatMap((n) => (n ? [n.id] : [])),
+			);
+		});
+
 		test('notices created at the same instant: the later inserted first, and a cursor skips and repeats none', async () => {
 			const same = at(500);
 			const [a, b, c] = [

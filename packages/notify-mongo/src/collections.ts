@@ -33,11 +33,6 @@ export const notices = defineCollection({
 			name: 'recipientNewestFirst',
 			partialFilterExpression: { inApp: true },
 		},
-		{
-			key: { iss: 1, sub: 1, createdAt: -1, seq: -1 },
-			name: 'recipientUnread',
-			partialFilterExpression: { inApp: true, readAt: null },
-		},
 	],
 });
 

@@ -49,8 +49,7 @@ The store passes `describeNoticeStore` from `@softistx/notify/testing`, against 
 
 | Collection | Index | Serves |
 | --- | --- | --- |
-| `notices` | `recipientNewestFirst`: `{ iss, sub, createdAt: -1, seq: -1 }`, partial on `inApp: true` | `listNotices` |
-| `notices` | `recipientUnread`: the same key, partial on `inApp: true, readAt: null` | the unread list, `countUnread`, `markRead` |
+| `notices` | `recipientNewestFirst`: `{ iss, sub, createdAt: -1, seq: -1 }`, partial on `inApp: true` | `listNotices` (read and unread, the cursor), `countUnread`, `markRead` (the unread filter runs over the same key) |
 | `pushSubscriptions` | `idUnique`: `{ id: 1 }`, unique | `getSubscription`, `deleteSubscription`, `markSubscriptionSuccess` |
 | `pushSubscriptions` | `recipientOldest`: `{ iss, sub, createdAt: 1, seq: 1 }` | `listSubscriptions` |
 
@@ -67,6 +66,7 @@ An endpoint is unique because it is the `_id`; no second index is needed.
 - **At most 10 subscriptions per recipient is the core's rule**, applied after `upsertSubscription` through `listSubscriptions` (oldest first) and `deleteSubscription`. The store trims nothing itself.
 - **Replacing by endpoint is one write** (`findOneAndReplace` with upsert on the endpoint `_id`), so the last subscriber owns it with no window of two owners. A replaced subscription gets a new `seq` and counts as the newest of its tie.
 - **A type name is escaped into a field name** (`t:` prefix, `.` as `%2E`) so `comment.created` is safe as an override. Reading unescapes it; a type whose last override was cleared is not returned.
+- **A subscription `id` is unique across endpoints.** Reusing the `id` of a subscription on another endpoint is refused with `StoreFailure`; the endpoint is the document's `_id`, the `id` a separate unique index.
 - **Run `syncNoticeStore` at deploy time**, never per request: it needs `dbAdmin`. Without it the collections work, but unindexed, and the validators are missing.
 - **Run `describeNoticeStore` against a real mongod**, not a mock. See the [guide](docs/guide/wiring.md#testing).
 

@@ -57,6 +57,8 @@ The class is the core's, imported from the peer you installed, so `instanceof` h
 
 ## Testing
 
+A schematic snippet (the helper names are yours to write):
+
 ```ts
 import { describeNoticeStore } from '@softistx/notify/testing';
 

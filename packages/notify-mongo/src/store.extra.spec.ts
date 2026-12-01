@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test';
 import type { Notice, PushSubscriptionRecord } from '@softistx/notify';
+import { StoreFailure } from '@softistx/notify';
+import { ObjectId } from 'mongodb';
 import { startMongo, type TestServer } from '../test/server';
 import { createNoticeStore, syncNoticeStore } from './store';
 
@@ -54,9 +56,7 @@ describe('syncNoticeStore', () => {
 		const names = (await db().collection('notices').indexes()).map(
 			(index) => index.name,
 		);
-		expect(names).toEqual(
-			expect.arrayContaining(['recipientNewestFirst', 'recipientUnread']),
-		);
+		expect(names).toEqual(expect.arrayContaining(['recipientNewestFirst']));
 	});
 });
 
@@ -87,13 +87,122 @@ describe('the store, beyond the port suite', () => {
 		});
 	});
 
-	it('serves the unread list from its partial index', async () => {
-		const plan = await db()
-			.collection('notices')
-			.find({ iss: ADA.iss, sub: ADA.sub, inApp: true, readAt: null })
-			.sort({ createdAt: -1, seq: -1 })
-			.explain();
-		expect(JSON.stringify(plan)).toContain('recipientUnread');
+	it('serves the list, the unread list and the cursor from recipientNewestFirst', async () => {
+		const winning = async (filter: object) => {
+			const plan = await db()
+				.collection('notices')
+				.find({ iss: ADA.iss, sub: ADA.sub, inApp: true, ...filter })
+				.sort({ createdAt: -1, seq: -1 })
+				.explain('queryPlanner');
+			return JSON.stringify(plan['queryPlanner'].winningPlan);
+		};
+		const cursor = {
+			$or: [
+				{ createdAt: { $lt: T0 } },
+				{ createdAt: T0, seq: { $lt: new ObjectId() } },
+			],
+		};
+		for (const filter of [
+			{},
+			{ readAt: null },
+			{ readAt: null, ...cursor },
+			cursor,
+		]) {
+			const plan = await winning(filter);
+			expect(plan).toContain('recipientNewestFirst');
+			expect(plan).not.toContain('COLLSCAN');
+		}
+	});
+
+	it('pages the unread list across createdAt ties', async () => {
+		const store = createNoticeStore(db());
+		await db().collection('notices').deleteMany({});
+		const ids = ['a', 'b', 'c', 'd', 'e'];
+		for (const id of ids) await store.insertNotice(notice(id));
+		await store.markRead(ADA, ['c'], T0);
+		const seen: string[] = [];
+		let after: string | undefined;
+		for (let i = 0; i < 5; i += 1) {
+			const rows = await store.listNotices(ADA, {
+				first: 1,
+				unread: true,
+				...(after !== undefined && { after }),
+			});
+			const row = rows[0];
+			if (!row) break;
+			seen.push(row.id);
+			after = row.id;
+		}
+		expect(seen).toEqual(['e', 'd', 'b', 'a']);
+	});
+
+	it('still anchors a cursor on a notice read after its page was served', async () => {
+		const store = createNoticeStore(db());
+		await db().collection('notices').deleteMany({});
+		for (const id of ['a', 'b', 'c']) await store.insertNotice(notice(id));
+		const page = await store.listNotices(ADA, { first: 1, unread: true });
+		expect(page[0]?.id).toBe('c');
+		await store.markRead(ADA, ['c'], T0);
+		const next = await store.listNotices(ADA, {
+			first: 5,
+			unread: true,
+			after: 'c',
+		});
+		expect(next.map((n) => n.id)).toEqual(['b', 'a']);
+	});
+
+	for (const partition of [undefined, 'p']) {
+		const label = partition === undefined ? 'default' : 'partitioned';
+		it(`gives an endpoint to the last subscriber, ${label} layout`, async () => {
+			await syncNoticeStore(db(), partition ? { partition } : {});
+			const store = createNoticeStore(db(), partition ? { partition } : {});
+			const bob = { iss: ADA.iss, sub: 'bob' };
+			const endpoint = `https://push.example/takeover-${label}`;
+			await store.upsertSubscription(device('t1', endpoint));
+			await store.upsertSubscription({ ...device('t2', endpoint), ...bob });
+			expect(await store.getSubscription('t1')).toBeNull();
+			expect((await store.findSubscriptionByEndpoint(endpoint))?.sub).toBe(
+				'bob',
+			);
+			expect(await store.listSubscriptions(ADA)).toEqual([]);
+			expect((await store.listSubscriptions(bob)).map((s) => s.id)).toEqual([
+				't2',
+			]);
+		});
+	}
+
+	it('keeps one document when 20 upserts hit one endpoint at once', async () => {
+		const store = createNoticeStore(db());
+		const endpoint = 'https://push.example/race';
+		await Promise.all(
+			Array.from({ length: 20 }, (_, i) =>
+				store.upsertSubscription(device(`race-${i}`, endpoint)),
+			),
+		);
+		const count = await db()
+			.collection('pushSubscriptions')
+			.countDocuments({ endpoint });
+		expect(count).toBe(1);
+	});
+
+	it('refuses an id already used by another endpoint', async () => {
+		const store = createNoticeStore(db());
+		await store.upsertSubscription(device('dup', 'https://push.example/d1'));
+		await expect(
+			store.upsertSubscription(device('dup', 'https://push.example/d2')),
+		).rejects.toBeInstanceOf(StoreFailure);
+	});
+
+	it('round-trips awkward type names through the override keys', async () => {
+		const store = createNoticeStore(db());
+		await db().collection('notificationPreferences').deleteMany({});
+		const types = ['a.b', '%2E', '%%2E', 'x%', 'nul\0char', '.', '%'];
+		await store.setOverrides(
+			ADA,
+			types.map((type) => ({ type, channel: 'push' as const, value: true })),
+		);
+		const got = (await store.getPreferences(ADA))?.overrides ?? {};
+		expect(Object.keys(got).sort()).toEqual([...types].sort());
 	});
 
 	it('keeps two partitions apart, endpoints included', async () => {

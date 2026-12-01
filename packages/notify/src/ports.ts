@@ -68,7 +68,8 @@ export interface NoticeStore {
 	 * Stores the subscription and removes any other one on the same endpoint,
 	 * whoever owns it, in one atomic step: an endpoint is unique, and the last
 	 * subscriber owns it. A store that does it in two steps leaves a window with
-	 * two owners (or none).
+	 * two owners (or none). An `id` is unique across endpoints: a store may
+	 * refuse, with `StoreFailure`, an `id` already used by another endpoint.
 	 */
 	upsertSubscription(subscription: PushSubscriptionRecord): Promise<void>;
 	/** Returns whether one was removed. */

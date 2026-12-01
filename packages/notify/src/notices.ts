@@ -1,0 +1,78 @@
+import type { Catalogue } from './catalogue';
+import { NotifyError } from './errors';
+import { MAX_PAGE } from './list';
+import type { Dispatcher, NoticeStore } from './ports';
+import { isChannelOn } from './preferences';
+import type { Notice, NoticeInput, Recipient } from './types';
+
+export function createNotices(options: {
+	catalogue: Catalogue;
+	store: NoticeStore;
+	dispatcher: Dispatcher;
+	clock: () => Date;
+	newId: () => string;
+}) {
+	const { catalogue, store, dispatcher, clock, newId } = options;
+
+	return {
+		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. */
+		async notify(
+			recipient: Recipient,
+			input: NoticeInput,
+		): Promise<Notice | null> {
+			if (!catalogue.types[input.type]) {
+				throw new NotifyError('unknown-type', `Unknown type "${input.type}"`);
+			}
+			const stored = await store.getPreferences(recipient);
+			const on = (channel: 'inApp' | 'push' | 'mail') =>
+				isChannelOn(catalogue, stored, input.type, channel);
+			if (!on('inApp') && !on('push') && !on('mail')) return null;
+			const notice: Notice = {
+				id: newId(),
+				iss: recipient.iss,
+				sub: recipient.sub,
+				type: input.type,
+				ref: input.ref ?? null,
+				data: input.data ?? {},
+				inApp: on('inApp'),
+				readAt: null,
+				createdAt: clock(),
+			};
+			await store.insertNotice(notice);
+			await dispatcher.enqueue({ noticeId: notice.id });
+			return notice;
+		},
+
+		/** Returns how many notices changed. */
+		async markRead(
+			recipient: Recipient,
+			ids: readonly string[] | 'all',
+		): Promise<number> {
+			if (ids !== 'all') {
+				if (ids.length > MAX_PAGE) {
+					throw new NotifyError(
+						'invalid-argument',
+						`markRead takes at most ${MAX_PAGE} ids, or 'all'`,
+					);
+				}
+				if (ids.length === 0) return 0;
+			}
+			return store.markRead(recipient, ids, clock());
+		},
+
+		/** The bell was opened: everything up to `upTo` was seen. Moves forward only; a future date counts as now, an invalid one throws `invalid-argument`. */
+		async markSeen(recipient: Recipient, upTo: Date): Promise<void> {
+			if (!(upTo instanceof Date) || Number.isNaN(upTo.getTime())) {
+				throw new NotifyError(
+					'invalid-argument',
+					'markSeen needs a valid Date',
+				);
+			}
+			// A date in the future would hide every notice to come: clamp it to now.
+			const now = clock();
+			await store.advanceSeenUpTo(recipient, upTo > now ? now : upTo);
+		},
+	};
+}
+
+export type Notices = ReturnType<typeof createNotices>;

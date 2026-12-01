@@ -1,0 +1,25 @@
+# Troubleshooting
+
+## `StoreFailure: <method>: the store could not answer`
+
+Any driver error: a lost connection, a server selection timeout, a failed write. `error.cause` holds the driver's error. Retry the call (the delivery job retries by itself); do not treat it as an absence.
+
+## `TypeError: createNoticeStore: partition must be a non-empty string`
+
+`{ partition }` was given as an empty string or a non-string. Leave the key out for the default layout, or pass the pool's name.
+
+## `StoreFailure` with `Document failed validation`
+
+The collection's `$jsonSchema` validator refused a document, which means the adapter and the deployed validator disagree (an old `syncNoticeStore` run). Run `syncNoticeStore(db)` again after upgrading the package.
+
+## Lists are slow, or `listNotices` scans the collection
+
+The indexes are missing: `syncNoticeStore` was never run on this database (or, with a partition, on the partitioned layout). Run it at deploy time; it reports what it created.
+
+## A partitioned store sees nothing
+
+The partitioned layout lives in its own collections. Data written by `createNoticeStore(db)` is not visible from `createNoticeStore(db, { partition })`, and the other way round.
+
+## `Error: a stored _id does not belong to this partition`
+
+A document read through a partitioned store has an `_id` that is not `JSON.stringify([partition, id])` for that partition: the collection holds data written by another partition or by the unpartitioned layout. Partitioned data lives in the `partitioned*` collections only; do not write to them by hand, and check that the `partition` name is the one the data was written with.

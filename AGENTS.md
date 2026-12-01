@@ -1,0 +1,80 @@
+# AGENTS.md
+
+`notify` is a **notifications library** for Bun applications: an app records a
+notice once, and its users get it where they chose (the in-app centre, Web Push
+on their devices, or e-mail), per notice type and channel. Web Push is built in
+(VAPID and encrypted payloads on WebCrypto, no third-party service). It is a
+**public repository**, published to registry.npmjs.org only, through CI's
+`publish.yml`.
+
+The owner's global rules apply (worktrees, commits, integration branches,
+merges and releases, questions); this file states only what is this
+repository's own.
+
+Read this file, then the README of the package you touch
+(`packages/<name>/README.md`). The plan lives in each package's `docs/roadmap.md` (`docs/roadmap.md` at the root is an index).
+
+## Packages and dependency direction
+
+```
+@softistx/push  <-  @softistx/notify  <-  @softistx/notify-mongo
+                        |
+                        +-- ./redis subpath --> @softistx/redis (optional peer)
+```
+
+- `@softistx/push`: the Web Push sender (VAPID RFC 8292, aes128gcm RFC 8291).
+  **No runtime dependency: WebCrypto only.**
+- `@softistx/notify`: the core service, catalogue, ports, preview rule. Subpaths
+  `.`, `./testing` (conformance and fakes) and `./redis` (queues on
+  `@softistx/redis`). The core imports nothing from the store or Redis.
+- `@softistx/notify-mongo`: the MongoDB store, an adapter of the core's port.
+
+A dependency never points the other way. Siblings are peers (`workspace:^`),
+never bundled: one copy of each at run time.
+
+## Invariants
+
+- **An absence is `null`, a failure throws.** A store port answers `null` for
+  what does not exist and throws `StoreFailure` (defined once, in the core; an
+  adapter throws the peer's own class) for what failed.
+- **The recipient is keyed `(iss, sub)`** and the library depends on **no
+  identity provider**: no import of an identity package, no session shape.
+- **No runtime dependency in `@softistx/push`.**
+- **No `snake_case`, anywhere** (identifiers, properties, options); Biome's
+  `useNamingConvention` holds it. Wire formats that mandate it are mapped at
+  the edge.
+
+## Public repository
+
+Never name a private application in any file, issue or commit. Fixtures hold no
+real key, token or endpoint: generate test keys at run time or use obviously
+fake values.
+
+## House rules
+
+- Imports carry **no extension** (`moduleResolution: bundler`); generated code
+  lives in a `generated/` folder, never a `.generated.ts` suffix.
+- Files are split by responsibility, none grows large.
+- Commits and PR titles are Conventional Commits (`type(scope): description`).
+- Typecheck is `bun check`. `bun.lock` is committed.
+
+## Verifying order
+
+```sh
+bun install
+bun run lint            # biome lint (bun run fix to apply)
+bun run build           # before typecheck: notify-mongo's typecheck reads notify's dist
+bun run typecheck
+bun run verify:artifacts
+bun run changeset:private
+bun run plugins:index   # then git diff --exit-code plugins
+bun run test            # targeted specs of what changed
+```
+
+## Layout
+
+- `packages/<name>/`: `src/`, `README.md` (API and Traps sections), `docs/`.
+- `plugins/notify/`: the thin Claude Code plugin (`use-notify` skill, generated
+  `references/packages.md`, `notify-upgrade-assistant` agent, no `version`),
+  changed in the same PR as the code.
+- `scripts/`: build, artifact checks, publish with retry, `affected.ts`.

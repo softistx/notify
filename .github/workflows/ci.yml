@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  pull_request:
+    # `feat/**` too: slices merge into their integration branch.
+    branches: [develop, 'feat/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ONE light job per pull request: lint, changesets, build, type checking, the
+# tests of the packages the change touches and of those that depend on them
+# (`scripts/affected.ts`), and the artifact check when a package is selected.
+env:
+  NPM_SOFTISTX_READ_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+jobs:
+  ci:
+    name: CI
+    runs-on: ${{ fromJSON(vars.CI_RUNNER_LIBS || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Setup
+        uses: ./.github/actions/setup
+      - name: Lint code
+        run: bunx biome ci
+      - name: Changesets name published packages
+        run: bun run changeset:private
+      # Build first: every package's `exports` points at `./dist/*`, so a
+      # sibling import resolves to nothing on a clean checkout otherwise.
+      - name: Build packages
+        run: bun run build
+      - name: Generated code is committed
+        run: |
+          git diff --exit-code -- 'packages/*/src/generated'
+          test -z "$(git status --porcelain -- 'packages/*/src/generated')"
+      - name: Plugin index is current
+        run: |
+          bun run plugins:index
+          git diff --exit-code -- plugins
+      - name: Select the affected packages
+        run: bun scripts/affected.ts --since="origin/$BASE" --github-output
+        id: affected
+        env:
+          BASE: ${{ github.base_ref }}
+      - name: Type checking
+        run: |
+          bun run typecheck:scripts
+          bun scripts/affected.ts --since="origin/$BASE" --run typecheck
+        env:
+          BASE: ${{ github.base_ref }}
+      - name: Run tests
+        if: github.head_ref != 'changeset-release/develop'
+        run: bun scripts/affected.ts --since="origin/$BASE" --run test
+        env:
+          BASE: ${{ github.base_ref }}
+      - name: Verify the built artifacts load
+        if: steps.affected.outputs.packages != '0'
+        run: bun run verify:artifacts

@@ -1,0 +1,80 @@
+{
+	"name": "@softistx/notify",
+	"version": "0.0.0",
+	"description": "Notifications in one flow: a notice stored once, delivered per user preference by channel (in-app, Web Push, e-mail)",
+	"license": "MIT",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist",
+		"docs",
+		"README.md",
+		"package.json",
+		"LICENSE"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./testing": {
+			"types": "./dist/testing.d.ts",
+			"import": "./dist/testing.js",
+			"default": "./dist/testing.js"
+		},
+		"./redis": {
+			"types": "./dist/redis.d.ts",
+			"import": "./dist/redis.js",
+			"default": "./dist/redis.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"keywords": [
+		"notifications",
+		"web-push",
+		"typescript"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/softistx/notify.git",
+		"directory": "packages/notify"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org/",
+		"access": "public"
+	},
+	"scripts": {
+		"build": "bun run ../../build.ts",
+		"test": "bun test src --pass-with-no-tests",
+		"typecheck": "bun check",
+		"typecheck:tsc": "tsc --noEmit"
+	},
+	"nxgt": {
+		"entrypoints": [
+			"src/index.ts",
+			"src/testing.ts",
+			"src/redis.ts"
+		]
+	},
+	"devDependencies": {
+		"@softistx/push": "workspace:^",
+		"@softistx/redis": "0.24.1",
+		"redis-memory-server": ">=0.17.1 <0.18",
+		"zod": "^4.6.7"
+	},
+	"peerDependencies": {
+		"typescript": "^6.0.3 || ^7.0.0",
+		"@softistx/redis": ">=0.24.0 <1",
+		"zod": ">=4.6.5 <5"
+	},
+	"peerDependenciesMeta": {
+		"@softistx/redis": {
+			"optional": true
+		},
+		"zod": {
+			"optional": true
+		}
+	}
+}

@@ -28,8 +28,11 @@ The MongoDB store for @softistx/notify
 
 Web Push on WebCrypto: VAPID (RFC 8292) and aes128gcm payload encryption (RFC 8291), no runtime dependency
 
-- Entry points: `@softistx/push`
+- Entry points: `@softistx/push`, `@softistx/push/testing`
 - Peers: `typescript` `^6.0.3 || ^7.0.0`
 - Read first: `node_modules/@softistx/push/README.md` (sections API and Traps)
 - Shipped docs:
-  - `node_modules/@softistx/push/docs/README.md`: @softistx/push — documentation
+  - `node_modules/@softistx/push/docs/README.md`: @softistx/push: documentation
+  - `node_modules/@softistx/push/docs/guide/sending.md`: Sending Web Push
+  - `node_modules/@softistx/push/docs/roadmap.md`: Roadmap
+  - `node_modules/@softistx/push/docs/troubleshooting.md`: Troubleshooting

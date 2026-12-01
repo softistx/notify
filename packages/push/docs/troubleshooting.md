@@ -1,0 +1,92 @@
+# Troubleshooting
+
+## `WebPushConfigError: Invalid VAPID configuration: ...`
+
+Thrown by `createWebPushSender` (and `assertVapidKeys`) at start-up. `problems`
+lists each fault:
+
+- `publicKey is not base64url` or `privateKey is not base64url`: the value has other characters (a PEM, a hex string, a stray newline).
+- `publicKey must decode to 65 bytes, got N`: you passed the private key, or a PEM or
+  DER key. VAPID keys here are base64url: 65-byte uncompressed point public,
+  32-byte scalar private. Make a pair with `generateVapidKeys()`.
+- `publicKey must be an uncompressed point (0x04 prefix)`: a compressed key was given.
+- `privateKey must decode to 32 bytes, got N`: not the raw scalar.
+- `publicKey does not match privateKey (or is not a valid P-256 point)`: the two come from different pairs.
+- `subject must be a mailto: or https: URL`: set `VAPID_SUBJECT=mailto:ops@example.com`.
+
+## `refused` / `invalid-endpoint`
+
+`detail` says why. The endpoint must be https, on the default port, without
+credentials, on a named host that is not `localhost`, `.local`, `.internal` or
+an IP address. Real push services (FCM, Mozilla, Apple, Windows) all pass.
+Refuse such a subscription when it is posted, with `checkEndpoint`.
+
+## `WebPushConfigError: ... timeoutMs must be a finite integer above 0`
+
+`timeoutMs` was `0`, negative, fractional, `NaN` or infinite. Omit it for the
+10 s default, or pass a positive integer of milliseconds.
+
+## `refused` / `invalid-endpoint` with `endpoint host is not allowed` or `has an empty label`
+
+The host is not in the `allowedHosts` you passed (exact name or `*.suffix`; the
+wildcard does not match the bare suffix), or the name has an empty label
+(`a..b.com`, `localhost..`). Subscriptions from real push services never do.
+
+## `refused` / `invalid-subscription`
+
+`keys.p256dh` is not a 65-byte uncompressed point or `keys.auth` is not 16
+bytes, both base64url. Store what `subscription.toJSON()` returned, unchanged.
+
+## `refused` / `payload-too-large`
+
+The payload is over 3993 bytes. Send an identifier and let the service worker
+fetch the content.
+
+## `refused` / `invalid-options`
+
+`ttl` is a non-negative integer of seconds, `urgency` is one of `very-low`,
+`low`, `normal`, `high`, and `topic` is 1 to 32 characters of `A-Z a-z 0-9 - _`.
+
+## `refused` / `rejected` with `status: 401` or `403`
+
+The push service refused the VAPID token. Typical causes: the browser
+subscribed with a different `applicationServerKey` than the server's public
+key (the subscription belongs to the old pair, delete it and subscribe again),
+a wrong `subject`, or a clock far off from real time (the token carries an
+expiry).
+
+## `refused` / `rejected` with `status: 413`
+
+The push service found the body too large. Keep the payload well under the 3993-byte limit.
+
+## `TypeError`, `RangeError`, `Error` from the lower-level helpers
+
+- `encryptPayload` / `encryptFor`: `TypeError: p256dh must be a 65-byte uncompressed point`, `auth must be 16 bytes`, `RangeError: payload is over 3993 bytes`. `send` turns the first two into `invalid-subscription` and the third into `payload-too-large`.
+- `verifyVapidJwt`: `not a JWT`, `bad signature` (wrong key or tampered token), `alg is not ES256`.
+- `fromBase64Url`: `TypeError: not base64url`.
+
+## `refused` / `rejected` with `status: 400`
+
+The push service did not accept the request, often a bad `Topic` or `TTL` it
+dislikes, or a subscription made for another service. A redirect (3xx) is
+refused as well: the sender never follows redirects.
+
+## `gone` for every subscription after a deploy
+
+The VAPID key pair changed. Subscriptions are bound to the public key they were
+created with: keep the pair stable.
+
+## `retryable` with `status: 408`
+
+The push service timed out reading the request. Retry; it is not a refusal.
+
+## `retryable` without a `status`
+
+The request itself failed: DNS, connection reset or the timeout
+(`timeoutMs`, default 10 s). `error` holds the error's name (`TypeError`, `TimeoutError`), never its message.
+
+## The browser shows nothing though `sent`
+
+The service worker must handle `push` and call `showNotification`
+(`userVisibleOnly: true` subscriptions require a visible notification), and the
+page needs notification permission. The server side cannot see this.

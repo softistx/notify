@@ -22,6 +22,7 @@ export const INDEX_PATH =
 
 type Manifest = {
 	name: string;
+	version: string;
 	description: string;
 	exports: Record<string, unknown>;
 	peerDependencies?: Record<string, string>;
@@ -67,12 +68,34 @@ const entryPoints = (manifest: Manifest): string =>
 		.map((key) => `\`${subpath(key, manifest.name)}\``)
 		.join(', ');
 
-const peers = (manifest: Manifest): string => {
+/** The version a workspace peer resolves to: its package's own `version`. */
+const workspaceVersions = (root: string): Map<string, string> =>
+	new Map(
+		packageFolders(root).map((folder) => {
+			const { name, version } = readManifest(root, folder);
+			return [name, version];
+		}),
+	);
+
+/** `workspace:^` becomes `^<version>`; any other range is printed as is. */
+const resolveRange = (
+	name: string,
+	range: string,
+	versions: Map<string, string>,
+): string => {
+	if (!range.startsWith('workspace:')) return range;
+	const spec = range.slice('workspace:'.length);
+	const version = versions.get(name);
+	if (!version) return spec;
+	return spec === '*' || spec === '' ? version : `${spec}${version}`;
+};
+
+const peers = (manifest: Manifest, versions: Map<string, string>): string => {
 	const entries = Object.entries(manifest.peerDependencies ?? {});
 	const optional = (name: string) =>
 		manifest.peerDependenciesMeta?.[name]?.optional === true;
 	const label = ([name, range]: [string, string]) =>
-		`\`${name}\` \`${range.replace('workspace:', '')}\`${optional(name) ? ' (optional)' : ''}`;
+		`\`${name}\` \`${resolveRange(name, range, versions)}\`${optional(name) ? ' (optional)' : ''}`;
 	return entries.length > 0 ? entries.map(label).join(', ') : 'none';
 };
 
@@ -103,7 +126,7 @@ const entry = (root: string, folder: string): string => {
 		manifest.description,
 		'',
 		`- Entry points: ${entryPoints(manifest)}`,
-		`- Peers: ${peers(manifest)}`,
+		`- Peers: ${peers(manifest, workspaceVersions(root))}`,
 		`- Read first: \`node_modules/${manifest.name}/README.md\` (sections API and Traps)`,
 		'- Shipped docs:',
 		...docsOf(root, folder, manifest.name),

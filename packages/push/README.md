@@ -188,6 +188,8 @@ came from elsewhere (a secret manager).
 - `signVapidJwt`, `verifyVapidJwt`, `vapidAuthorization`, `VAPID_TOKEN_SECONDS`
   (12 h), `MAX_PAYLOAD_BYTES` (3993), `parseRetryAfter`, `outcomeOf`,
   `toBase64Url`, `fromBase64Url`.
+- Key file types: `VapidKeyFile` (`{ format, subject, keys }`) and `VapidKeyEntry` (`{ kid, publicKey, privateKey, createdAt }`).
+- `SendOutcome` is `{ kind: 'sent'; status; location? } | { kind: 'gone'; status } | { kind: 'retryable'; status?; retryAfterMs?; error? } | { kind: 'refused'; reason: RefusalReason; status?; detail? }`.
 - Types: `PushSubscriptionData`, `VapidConfig`, `SendOptions`, `SendOutcome`,
   `PushUrgency`, `RefusalReason`, `WebPushSender`, `WebPushSenderOptions`,
   `EndpointCheck`, `EndpointOptions`.

@@ -34,7 +34,8 @@ The tarball ships no `CHANGELOG.md`, so read the repository's, per package:
 1. `gh api -H 'Accept: application/vnd.github.raw' repos/softistx/notify/contents/packages/<pkg>/CHANGELOG.md`
    (add `?ref=<pkg>@<version>` for the file at a release tag).
 2. `gh release list -R softistx/notify` and `gh release view <tag>`.
-3. The target's `docs/troubleshooting.md` and the Traps of its README.
+3. The target's `docs/troubleshooting.md`, `docs/roadmap.md` and the Traps of
+   its README (`node_modules/@softistx/<pkg>/` once installed).
 
 Collect every version **after** the installed one up to the target, newest
 first, and say in the report which source each package's notes came from.
@@ -53,6 +54,9 @@ Known shapes in `@softistx/notify` (pre-1.0), when the app uses them:
   against it, and `href` must be an app path on every channel.
 - A `NoticeStore` implements `upsertSubscription` (replace by endpoint,
   atomic) in place of `insertSubscription`.
+- The GraphQL layer is the recipe in `@softistx/notify`'s `docs/graphql.md`
+  and the UI wiring is `docs/ui.md`: compare the app's resolvers and screens
+  with the target's copy of those pages, not with memory.
 - `deliver` is `planDelivery` followed by the seams; a retry re-sends the
   channels that already went out.
 

@@ -33,6 +33,7 @@ const notify = createNotify({
 | `createNoticeStore(db, { partition? })` | The `NoticeStore` over a driver `Db`. Connects to nothing at construction. |
 | `syncNoticeStore(db, { partition?, ...SyncOptions })` | Creates the three collections, their validators and their indexes, and reports what it changed. A second run sends nothing. |
 | `notices`, `notificationPreferences`, `pushSubscriptions` | The collection definitions, for `@softistx/mongo`'s `syncAll(db)` in an application that deploys with it. |
+| `PartitionOption` | The type of the `{ partition? }` option both functions take. |
 | `partitionedNotices`, `partitionedNotificationPreferences`, `partitionedPushSubscriptions`, `noticeCollections`, `partitionedNoticeCollections` | The partitioned layout's definitions and the two sets. |
 
 The store passes `describeNoticeStore` from `@softistx/notify/testing`, against a real MongoDB, outages included.

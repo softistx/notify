@@ -9,9 +9,6 @@ It sends. It does not store subscriptions, queue or retry: you get a
 `SendOutcome` and decide. (`@softistx/notify` builds the stored, queued flow on
 top of it.)
 
-> **Not published yet.** The package is built in `softistx/notify`; its first
-> release comes with the rest of the family.
-
 ## Install
 
 ```sh

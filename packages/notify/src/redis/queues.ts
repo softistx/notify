@@ -1,4 +1,9 @@
-import { type BoundQueue, bindQueue, defineQueue } from '@softistx/redis';
+import {
+	type BoundQueue,
+	bindQueue,
+	type Duration,
+	defineQueue,
+} from '@softistx/redis';
 import { z } from 'zod';
 
 const deliverSchema = z.object({ noticeId: z.string().min(1) });
@@ -7,47 +12,48 @@ const pushSchema = z.object({
 	subscriptionId: z.string().min(1),
 });
 
-/**
- * Five runs per job, the wait doubling from 30 s to 30 min. Finished jobs stay
- * a day, as long as a push payload lives (`PUSH_TTL_SECONDS`), so a job id
- * that is added again inside that window is still refused as a duplicate.
- */
-const common = {
-	attempts: 5,
-	backoff: { base: '30s', max: '30m' },
-	keepCompleted: { age: '1d', count: 10_000 },
-} as const;
-
-/** `notify-deliver`: one job per notice; plans the delivery and fans it out. */
-export const notifyDeliverQueue = defineQueue({
-	name: 'notify-deliver',
-	schema: deliverSchema,
-	...common,
-});
-
-/** `notify-push`: one job per (notice, subscription). */
-export const notifyPushQueue = defineQueue({
-	name: 'notify-push',
-	schema: pushSchema,
-	...common,
-});
-
-/** `notify-mail`: one job per notice, when the plan says to mail. */
-export const notifyMailQueue = defineQueue({
-	name: 'notify-mail',
-	schema: deliverSchema,
-	...common,
-});
+export interface NotifyQueueOptions {
+	/** Runs of one job before it fails for good. 5 by default. */
+	readonly attempts?: number;
+	/** The wait before a retry doubles from `base` up to `max`. 30 s and 30 min by default. */
+	readonly backoff?: { readonly base: Duration; readonly max: Duration };
+}
 
 /**
- * The three definitions, for `defineRedis({ queues })`, which wants them under
- * their own keys (`notifyDeliverQueue`, …) or as one module.
+ * The three definitions. Five runs per job, the wait doubling from 30 s to
+ * 30 min. Finished jobs stay a day or up to a million per queue, whichever
+ * trims first, so a job id added again inside that window is refused as a
+ * duplicate. Failed jobs stay 7 days (the queue's default).
  */
-export const notifyQueueDefinitions = {
-	deliver: notifyDeliverQueue,
-	push: notifyPushQueue,
-	mail: notifyMailQueue,
-} as const;
+export function defineNotifyQueues(options: NotifyQueueOptions = {}) {
+	const common = {
+		attempts: options.attempts ?? 5,
+		backoff: options.backoff ?? { base: '30s', max: '30m' },
+		keepCompleted: { age: '1d', count: 1_000_000 },
+	} as const;
+	return {
+		/** `notify-deliver`: one job per notice; plans the delivery and fans it out. */
+		deliver: defineQueue({
+			name: 'notify-deliver',
+			schema: deliverSchema,
+			...common,
+		}),
+		/** `notify-push`: one job per (notice, subscription). */
+		push: defineQueue({ name: 'notify-push', schema: pushSchema, ...common }),
+		/** `notify-mail`: one job per notice, when the plan says to mail. */
+		mail: defineQueue({
+			name: 'notify-mail',
+			schema: deliverSchema,
+			...common,
+		}),
+	} as const;
+}
+
+/** The definitions with their defaults, for `defineRedis({ queues: notifyQueueDefinitions })`. */
+export const notifyQueueDefinitions = defineNotifyQueues();
+export const notifyDeliverQueue = notifyQueueDefinitions.deliver;
+export const notifyPushQueue = notifyQueueDefinitions.push;
+export const notifyMailQueue = notifyQueueDefinitions.mail;
 
 export type NotifyDeliverQueue = BoundQueue<typeof deliverSchema>;
 export type NotifyPushQueue = BoundQueue<typeof pushSchema>;
@@ -66,10 +72,11 @@ export interface NotifyQueues {
  */
 export function bindNotifyQueues(
 	client: Parameters<typeof bindQueue>[0],
+	definitions: typeof notifyQueueDefinitions = notifyQueueDefinitions,
 ): NotifyQueues {
 	return {
-		deliver: bindQueue(client, notifyDeliverQueue),
-		push: bindQueue(client, notifyPushQueue),
-		mail: bindQueue(client, notifyMailQueue),
+		deliver: bindQueue(client, definitions.deliver),
+		push: bindQueue(client, definitions.push),
+		mail: bindQueue(client, definitions.mail),
 	};
 }

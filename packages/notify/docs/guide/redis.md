@@ -17,9 +17,7 @@ notify.notify() ──► notify-deliver  (job notice-<id>)
 import { createNotify } from '@softistx/notify';
 import {
 	createRedisDispatcher,
-	notifyDeliverQueue,
-	notifyMailQueue,
-	notifyPushQueue,
+	notifyQueueDefinitions,
 	startNotifyWorkers,
 } from '@softistx/notify/redis';
 import { defineRedis, openRedis } from '@softistx/redis';
@@ -28,14 +26,10 @@ const redis = await openRedis(
 	defineRedis({
 		uri: process.env.REDIS_URL!,
 		prefix: 'myapp:prod',
-		queues: { notifyDeliverQueue, notifyPushQueue, notifyMailQueue },
+		queues: notifyQueueDefinitions,
 	}),
 );
-const queues = {
-	deliver: redis.queues.notifyDeliverQueue,
-	push: redis.queues.notifyPushQueue,
-	mail: redis.queues.notifyMailQueue,
-};
+const queues = redis.queues; // { deliver, push, mail }
 
 const notify = createNotify({ /* store, render, recipients, push, mail … */ dispatcher: createRedisDispatcher(queues) });
 
@@ -43,16 +37,22 @@ const notify = createNotify({ /* store, render, recipients, push, mail … */ di
 const workers = startNotifyWorkers(notify, queues, {
 	concurrency: { push: 8 },
 	onOutcome: (o) => log.info(o), // sent, gone, refused and skipped, as they happen
-	onError: (error) => log.error(error),
+	onRetry: (r) => log.warn(r), // a run failed, the queue will try again after r.delay
+	onFailed: (f) => alert(f), // attempts spent: the job is `failed` for good
+	onError: (error) => log.error(error), // the worker itself (Redis down, a hook that threw)
 });
 
-// On shutdown: finish what runs, abort the rest after 10 s.
+// On shutdown: finish what runs; a job still running after 10 s is retaken
+// by another worker once its lease lapses.
 await workers.stop({ grace: '10s' });
 ```
 
 Without `defineRedis`, `bindNotifyQueues(client)` binds the three queues to a
 Bun `RedisClient` by hand (no deployment prefix). `notifyQueueDefinitions`
-holds the three definitions as `{ deliver, push, mail }`.
+holds the three definitions as `{ deliver, push, mail }`. To change the
+attempts or the backoff, build them with
+`defineNotifyQueues({ attempts, backoff: { base, max } })` and pass that
+instead (to `defineRedis` and to `bindNotifyQueues(client, definitions)`).
 
 `@softistx/redis` and `zod` are optional peers: install them only to use this
 subpath.
@@ -67,7 +67,18 @@ subpath.
 
 A job id that already exists keeps the first job, so adding a notice twice, or
 re-running the fan-out after a crash, never doubles a delivery. Finished jobs
-stay a day (the push payload's TTL), which is the window of that guarantee.
+stay for a day or for the last 1,000,000 jobs of the queue, whichever trims
+first: that is the window of the guarantee. A notice re-enqueued after that
+window, or after a million newer jobs in the same queue, is delivered again.
+
+### Ids the queue would refuse
+
+A queue id is 1 to 256 characters with no `{` or `}`. When `notice-<id>`,
+`push-<noticeId>-<subscriptionId>` or `mail-<noticeId>` does not fit (an empty
+or very long `newId`, or one with braces), the job id becomes
+`<prefix>-<base64url(SHA-256(raw))>` (43 characters): stable for the same
+input, so the de-duplication still holds. The payload keeps the real ids. Keep
+your `newId` free of braces and short anyway, so the job ids stay readable.
 
 ## Retries
 
@@ -80,6 +91,20 @@ When the push service said when to retry (`retryAfterMs`, from `Retry-After`),
 the worker passes it to the queue as `JobError({ retryIn })`, kept between 1 s
 and 30 min, instead of the doubling backoff. The attempt still counts toward
 the 5.
+
+## When the attempts run out
+
+A job that fails its fifth run is `failed` and stays so for 7 days
+(`keepFailed`). Nothing else tells you, so set `onFailed`: it gets
+`{ queue: 'deliver' | 'push' | 'mail', id, attempt, error: { name, message } }`
+for each such job. Without it, the worker logs
+`notify: job failed for good` with `console.error`. Once the cause is fixed,
+`queues.push.retry(id)` runs that one job again. `onRetry` gets the same
+shape plus `delay` for each run that will be retried.
+
+A hook that throws is ignored (it never fails the job). `onError` receives
+what the worker itself raises, for example a lost connection; without it the
+error goes to `console.error`.
 
 `refused` and `skipped` are final: the outcome goes to `onOutcome`, the job
 completes, nothing is retried.

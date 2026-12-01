@@ -68,7 +68,7 @@ export function makeNotify(
 		...(mail && { mail, baseUrl: 'https://app.example' }),
 		...(options.notifyOptions ?? {}),
 		clock: () => new Date(Date.UTC(2030, 0, 1, 0, 0, tick++)),
-		newId: () => `id-${++sequence}`,
+		newId: options.notifyOptions?.newId ?? (() => `id-${++sequence}`),
 	};
 	const notify = createNotify(notifyOptions);
 	return { notify, store, dispatcher, push, mail };

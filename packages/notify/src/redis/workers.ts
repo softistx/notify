@@ -1,6 +1,8 @@
-import type { Duration, Worker } from '@softistx/redis';
+import type { Duration } from '@softistx/redis';
 import type { DeliveryOutcome } from '../deliver';
 import type { Notify } from '../notify';
+import { type NotifyWorkerHooks, safely, watch } from './hooks';
+import { jobId } from './ids';
 import type { NotifyQueues } from './queues';
 import { asRetry } from './retry';
 
@@ -18,37 +20,25 @@ export interface NotifyJobOutcome {
 	readonly outcome: DeliveryOutcome;
 }
 
-export interface NotifyWorkersOptions {
-	/** Jobs run at once per queue; 1 by default. */
+export interface NotifyWorkersOptions extends NotifyWorkerHooks {
+	/** Jobs run at once per queue and per process; 1 by default. */
 	readonly concurrency?: {
 		readonly deliver?: number;
 		readonly push?: number;
 		readonly mail?: number;
 	};
-	/** Every `refused`, `gone` and `skipped` outcome (a `sent` one too). A hook that throws is ignored. */
+	/** Every final outcome of a push or mail job (`sent`, `gone`, `refused`, `skipped`). A hook that throws is ignored. */
 	readonly onOutcome?: (outcome: NotifyJobOutcome) => void;
-	/** A worker's own failure (a lost connection, a failed run's report). */
-	readonly onError?: (error: unknown) => void;
 }
 
 export interface NotifyWorkers {
 	/**
 	 * Stops taking jobs and waits for the running ones, up to `grace` (30 s by
-	 * default); the rest is aborted and retaken by another worker.
+	 * default). A job still running then is aborted; its lease lapses and
+	 * another worker retakes it.
 	 */
 	stop(options?: { grace?: Duration }): Promise<void>;
 	[Symbol.asyncDispose](): Promise<void>;
-}
-
-function report(
-	options: NotifyWorkersOptions,
-	outcome: NotifyJobOutcome,
-): void {
-	try {
-		options.onOutcome?.(outcome);
-	} catch {
-		// A hook that throws is not the delivery's failure.
-	}
 }
 
 /** Runs `step`, turning a retryable failure into the queue's retry. */
@@ -65,7 +55,7 @@ async function retrying<T>(step: () => Promise<T>): Promise<T> {
  * `notify-push` job per subscription and a `notify-mail` job when the plan
  * says so; the other two make one delivery each. A retryable failure throws,
  * so the queue retries that job alone; `sent`, `gone`, `refused` and `skipped`
- * complete it.
+ * complete it. A job whose attempts are spent reaches `onFailed`.
  */
 export function startNotifyWorkers(
 	notify: NotifyDelivery,
@@ -73,22 +63,29 @@ export function startNotifyWorkers(
 	options: NotifyWorkersOptions = {},
 ): NotifyWorkers {
 	const { concurrency } = options;
-	const workers: Worker[] = [
+	const workers = [
 		queues.deliver.work(
 			async ({ data }) => {
-				const plan = await retrying(() => notify.planDelivery(data.noticeId));
-				if (!plan) return;
 				const { noticeId } = data;
+				const plan = await retrying(() => notify.planDelivery(noticeId));
+				if (!plan) return;
 				if (plan.push.length > 0) {
 					await queues.push.addMany(
-						plan.push.map((subscriptionId) => ({
-							data: { noticeId, subscriptionId },
-							options: { id: `push-${noticeId}-${subscriptionId}` },
-						})),
+						await Promise.all(
+							plan.push.map(async (subscriptionId) => ({
+								data: { noticeId, subscriptionId },
+								options: {
+									id: await jobId('push', noticeId, subscriptionId),
+								},
+							})),
+						),
 					);
 				}
 				if (plan.mail) {
-					await queues.mail.add({ noticeId }, { id: `mail-${noticeId}` });
+					await queues.mail.add(
+						{ noticeId },
+						{ id: await jobId('mail', noticeId) },
+					);
 				}
 			},
 			{ concurrency: concurrency?.deliver ?? 1 },
@@ -99,21 +96,30 @@ export function startNotifyWorkers(
 				const outcome = await retrying(() =>
 					notify.deliverPush(noticeId, subscriptionId),
 				);
-				report(options, { queue: 'push', noticeId, subscriptionId, outcome });
+				safely(options.onOutcome, {
+					queue: 'push',
+					noticeId,
+					subscriptionId,
+					outcome,
+				});
 			},
 			{ concurrency: concurrency?.push ?? 1 },
 		),
 		queues.mail.work(
 			async ({ data }) => {
 				const outcome = await retrying(() => notify.deliverMail(data.noticeId));
-				report(options, { queue: 'mail', noticeId: data.noticeId, outcome });
+				safely(options.onOutcome, {
+					queue: 'mail',
+					noticeId: data.noticeId,
+					outcome,
+				});
 			},
 			{ concurrency: concurrency?.mail ?? 1 },
 		),
-	];
-	if (options.onError) {
-		for (const worker of workers) worker.on('error', options.onError);
-	}
+	] as const;
+	watch(workers[0], 'deliver', options);
+	watch(workers[1], 'push', options);
+	watch(workers[2], 'mail', options);
 	const stop = async (stopOptions?: { grace?: Duration }) => {
 		await Promise.all(workers.map((worker) => worker.close(stopOptions)));
 	};

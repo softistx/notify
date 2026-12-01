@@ -1,4 +1,5 @@
 import type { Dispatcher } from '../ports';
+import { jobId } from './ids';
 import type { NotifyQueues } from './queues';
 
 export interface RedisDispatcherOptions {
@@ -19,7 +20,7 @@ export function createRedisDispatcher(
 			await queues.deliver.add(
 				{ noticeId: job.noticeId },
 				{
-					id: `notice-${job.noticeId}`,
+					id: await jobId('notice', job.noticeId),
 					...(options.priority !== undefined && {
 						priority: options.priority,
 					}),

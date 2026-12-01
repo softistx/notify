@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/notify",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "Notifications in one flow: a notice stored once, delivered per user preference by channel (in-app, Web Push, e-mail)",
 	"license": "MIT",
 	"type": "module",

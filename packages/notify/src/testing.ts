@@ -1,2 +1,8 @@
-// TODO: implemented in softistx/notify#5.
-export {};
+export { describeNoticeStore } from './testing/conformance';
+export type { SentMail, SentPush } from './testing/fakes';
+export {
+	createFakeMailer,
+	createFakePushSender,
+	createInlineDispatcher,
+} from './testing/fakes';
+export { createMemoryStore } from './testing/memory-store';

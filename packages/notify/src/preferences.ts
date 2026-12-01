@@ -1,0 +1,117 @@
+import { BUILT_IN_DEFAULTS, type Catalogue } from './catalogue';
+import { NotifyError } from './errors';
+import type { NoticeStore } from './ports';
+import {
+	CHANNEL_IDS,
+	type ChannelId,
+	type Recipient,
+	type StoredPreferences,
+} from './types';
+
+export type PreferenceValue = Record<string, Record<ChannelId, boolean>>;
+
+export interface PreferencesView {
+	/** The effective choice for every type and channel: a locked channel is `true`. */
+	readonly value: PreferenceValue;
+	readonly showPreviews: boolean;
+	readonly push: {
+		readonly available: boolean;
+		readonly publicKey: string | null;
+		readonly keyId: string | null;
+	};
+}
+
+export interface PreferencesUpdate {
+	/** `null` removes the user's choice, back to the default. */
+	readonly value?: Readonly<
+		Record<string, Readonly<Partial<Record<ChannelId, boolean | null>>>>
+	>;
+	readonly showPreviews?: boolean;
+}
+
+/** Whether a channel is on for a type: locked, else the user's choice, else the default. */
+export function isChannelOn(
+	catalogue: Catalogue,
+	stored: StoredPreferences | null,
+	type: string,
+	channel: ChannelId,
+): boolean {
+	const definition = catalogue.types[type];
+	if (!definition)
+		throw new NotifyError('unknown-type', `Unknown type "${type}"`);
+	if (definition.locked?.includes(channel)) return true;
+	return (
+		stored?.overrides[type]?.[channel] ??
+		definition.defaults?.[channel] ??
+		BUILT_IN_DEFAULTS[channel]
+	);
+}
+
+export function createPreferences(options: {
+	catalogue: Catalogue;
+	store: NoticeStore;
+	push: { available: boolean; publicKey: string | null; kid: string | null };
+}) {
+	const { catalogue, store, push } = options;
+	async function get(recipient: Recipient): Promise<PreferencesView> {
+		const stored = await store.getPreferences(recipient);
+		const value: PreferenceValue = {};
+		for (const type of Object.keys(catalogue.types)) {
+			value[type] = {
+				inApp: isChannelOn(catalogue, stored, type, 'inApp'),
+				push: isChannelOn(catalogue, stored, type, 'push'),
+				mail: isChannelOn(catalogue, stored, type, 'mail'),
+			};
+		}
+		return {
+			value,
+			showPreviews: stored?.showPreviews ?? false,
+			push: {
+				available: push.available,
+				publicKey: push.publicKey,
+				keyId: push.kid,
+			},
+		};
+	}
+
+	async function update(
+		recipient: Recipient,
+		change: PreferencesUpdate,
+	): Promise<PreferencesView> {
+		const changes: {
+			type: string;
+			channel: ChannelId;
+			value: boolean | null;
+		}[] = [];
+		for (const [type, channels] of Object.entries(change.value ?? {})) {
+			const definition = catalogue.types[type];
+			if (!definition)
+				throw new NotifyError('unknown-type', `Unknown type "${type}"`);
+			for (const [channel, value] of Object.entries(channels)) {
+				if (!CHANNEL_IDS.includes(channel as ChannelId)) {
+					throw new NotifyError(
+						'unknown-channel',
+						`Unknown channel "${channel}"`,
+					);
+				}
+				if (value === undefined) continue;
+				if (definition.locked?.includes(channel as ChannelId)) {
+					throw new NotifyError(
+						'channel-locked',
+						`Channel "${channel}" is locked for type "${type}"`,
+					);
+				}
+				changes.push({ type, channel: channel as ChannelId, value });
+			}
+		}
+		if (changes.length > 0) await store.setOverrides(recipient, changes);
+		if (change.showPreviews !== undefined) {
+			await store.setShowPreviews(recipient, change.showPreviews);
+		}
+		return get(recipient);
+	}
+
+	return { get, update };
+}
+
+export type Preferences = ReturnType<typeof createPreferences>;

@@ -1,4 +1,4 @@
-import type { PushSender } from './ports';
+import type { PushOptions } from './ports';
 
 export interface PushInfo {
 	readonly available: boolean;
@@ -7,7 +7,7 @@ export interface PushInfo {
 }
 
 /** What the push keys say now. Read on every call: a rotated key is seen at once. */
-export function pushInfo(push: PushSender | undefined): PushInfo {
+export function pushInfo(push: PushOptions | undefined): PushInfo {
 	const current = push?.keys?.current;
 	return {
 		available: current !== undefined,

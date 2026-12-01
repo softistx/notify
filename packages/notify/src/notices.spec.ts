@@ -118,10 +118,10 @@ describe('read state', () => {
 	test('markSeen moves seenUpTo forward only, and does not read notices', async () => {
 		const { notify } = makeNotify();
 		await notify.notify(ADA, { type: 'comment' });
-		await notify.markSeen(ADA, new Date('2031-01-01T00:00:10Z'));
-		await notify.markSeen(ADA, new Date('2031-01-01T00:00:05Z'));
+		await notify.markSeen(ADA, new Date('2029-01-01T00:00:10Z'));
+		await notify.markSeen(ADA, new Date('2029-01-01T00:00:05Z'));
 		const page = await notify.notices.list(ADA, { first: 5 });
-		expect(page.seenUpTo).toEqual(new Date('2031-01-01T00:00:10Z'));
+		expect(page.seenUpTo).toEqual(new Date('2029-01-01T00:00:10Z'));
 		expect(page.unreadCount).toBe(1);
 	});
 });

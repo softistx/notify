@@ -1,10 +1,8 @@
-export { fromBase64Url, toBase64Url } from './base64url';
 export { MAX_PAYLOAD_BYTES } from './encrypt';
 export {
 	checkEndpoint,
 	type EndpointCheck,
 	type EndpointOptions,
-	isSafeEndpoint,
 } from './endpoint';
 export { loadVapidKeyFile } from './keyfile';
 export type { VapidKeyEntry, VapidKeyFile } from './keyfile-schema';
@@ -12,7 +10,6 @@ export {
 	assertVapidKeys,
 	checkVapidKeys,
 	generateVapidKeys,
-	normalizeVapidKeys,
 	WebPushConfigError,
 } from './keys';
 export {
@@ -21,8 +18,6 @@ export {
 } from './ring';
 export {
 	createWebPushSender,
-	outcomeOf,
-	parseRetryAfter,
 	type WebPushSenderOptions,
 } from './send';
 export type {
@@ -37,6 +32,5 @@ export type {
 export {
 	signVapidJwt,
 	VAPID_TOKEN_SECONDS,
-	vapidAuthorization,
 	verifyVapidJwt,
 } from './vapid';

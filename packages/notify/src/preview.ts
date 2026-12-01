@@ -1,6 +1,7 @@
 import type { Notice } from './types';
 
 /** The most a Web Push payload may hold, in bytes. */
+// Twin of MAX_PAYLOAD_BYTES in @softistx/push (src/encrypt.ts): keep both equal.
 export const MAX_PAYLOAD_BYTES = 3993;
 /** How long a push service keeps an undelivered message: one day. */
 export const PUSH_TTL_SECONDS = 86400;

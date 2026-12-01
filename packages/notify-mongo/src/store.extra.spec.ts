@@ -53,7 +53,7 @@ describe('syncNoticeStore', () => {
 			expect(report.indexes.dropped).toEqual([]);
 			expect(report.validator).toBe('unchanged');
 		}
-		const names = (await db().collection('notices').indexes()).map(
+		const names = (await db().collection('notifyNotices').indexes()).map(
 			(index) => index.name,
 		);
 		expect(names).toEqual(expect.arrayContaining(['recipientNewestFirst']));
@@ -64,7 +64,7 @@ describe('the store, beyond the port suite', () => {
 	it('puts same-instant notices later-inserted first, across pages', async () => {
 		await syncNoticeStore(db());
 		const store = createNoticeStore(db());
-		await db().collection('notices').deleteMany({});
+		await db().collection('notifyNotices').deleteMany({});
 		for (const id of ['z', 'a', 'm', 'b']) await store.insertNotice(notice(id));
 		const page = await store.listNotices(ADA, { first: 2 });
 		expect(page.map((n) => n.id)).toEqual(['b', 'm', 'a']);
@@ -74,7 +74,7 @@ describe('the store, beyond the port suite', () => {
 
 	it('keeps a type with dots, percents and a dollar as an override', async () => {
 		const store = createNoticeStore(db());
-		await db().collection('notificationPreferences').deleteMany({});
+		await db().collection('notifyPreferences').deleteMany({});
 		await store.setOverrides(ADA, [
 			{ type: 'comment.created', channel: 'push', value: true },
 			{ type: '$odd%2E', channel: 'mail', value: false },
@@ -90,7 +90,7 @@ describe('the store, beyond the port suite', () => {
 	it('serves the list, the unread list and the cursor from recipientNewestFirst', async () => {
 		const winning = async (filter: object) => {
 			const plan = await db()
-				.collection('notices')
+				.collection('notifyNotices')
 				.find({ iss: ADA.iss, sub: ADA.sub, inApp: true, ...filter })
 				.sort({ createdAt: -1, seq: -1 })
 				.explain('queryPlanner');
@@ -116,7 +116,7 @@ describe('the store, beyond the port suite', () => {
 
 	it('pages the unread list across createdAt ties', async () => {
 		const store = createNoticeStore(db());
-		await db().collection('notices').deleteMany({});
+		await db().collection('notifyNotices').deleteMany({});
 		const ids = ['a', 'b', 'c', 'd', 'e'];
 		for (const id of ids) await store.insertNotice(notice(id));
 		await store.markRead(ADA, ['c'], T0);
@@ -138,7 +138,7 @@ describe('the store, beyond the port suite', () => {
 
 	it('still anchors a cursor on a notice read after its page was served', async () => {
 		const store = createNoticeStore(db());
-		await db().collection('notices').deleteMany({});
+		await db().collection('notifyNotices').deleteMany({});
 		for (const id of ['a', 'b', 'c']) await store.insertNotice(notice(id));
 		const page = await store.listNotices(ADA, { first: 1, unread: true });
 		expect(page[0]?.id).toBe('c');
@@ -180,7 +180,7 @@ describe('the store, beyond the port suite', () => {
 			),
 		);
 		const count = await db()
-			.collection('pushSubscriptions')
+			.collection('notifyPushSubscriptions')
 			.countDocuments({ endpoint });
 		expect(count).toBe(1);
 	});
@@ -195,7 +195,7 @@ describe('the store, beyond the port suite', () => {
 
 	it('round-trips awkward type names through the override keys', async () => {
 		const store = createNoticeStore(db());
-		await db().collection('notificationPreferences').deleteMany({});
+		await db().collection('notifyPreferences').deleteMany({});
 		const types = ['a.b', '%2E', '%%2E', 'x%', 'nul\0char', '.', '%'];
 		await store.setOverrides(
 			ADA,
@@ -220,5 +220,36 @@ describe('the store, beyond the port suite', () => {
 
 	it('refuses an empty or non-string partition', () => {
 		expect(() => createNoticeStore(db(), { partition: '' })).toThrow(TypeError);
+	});
+});
+
+/** The names of every index a query plan reads. */
+function indexesOf(plan: unknown): string[] {
+	if (typeof plan !== 'object' || plan === null) return [];
+	return Object.entries(plan).flatMap(([key, value]) =>
+		key === 'indexName' && typeof value === 'string'
+			? [value]
+			: indexesOf(value),
+	);
+}
+
+describe('the unread index', () => {
+	it('serves the unread list, the count and mark-all from recipientUnread', async () => {
+		const store = createNoticeStore(db());
+		await syncNoticeStore(db());
+		await db().collection('notifyNotices').deleteMany({});
+		for (const id of ['a', 'b', 'c']) await store.insertNotice(notice(id));
+		const raw = db().collection('notifyNotices');
+		const unread = { ...ADA, inApp: true, readAt: null };
+		const list = await raw
+			.find(unread)
+			.sort({ createdAt: -1, seq: -1 })
+			.explain('queryPlanner');
+		const count = await raw
+			.aggregate([{ $match: unread }, { $count: 'n' }])
+			.explain('queryPlanner');
+		for (const plan of [list, count]) {
+			expect(indexesOf(plan)).toContain('recipientUnread');
+		}
 	});
 });

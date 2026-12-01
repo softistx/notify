@@ -7,7 +7,7 @@ stored.
 ```
 notify.notify() ──► notify-deliver  (job notice-<id>)
                         │ planDelivery, once
-                        ├──► notify-push  (job push-<noticeId>-<subscriptionId>), one per device
+                        ├──► notify-push  (job push-<hash>), one per device
                         └──► notify-mail  (job mail-<noticeId>), when the plan says to mail
 ```
 
@@ -62,7 +62,7 @@ subpath.
 | Queue | Job id | Does |
 | --- | --- | --- |
 | `notify-deliver` | `notice-<id>` | `planDelivery`, then adds the two below. A `null` plan (notice gone, recipient unreachable) completes with nothing to do. |
-| `notify-push` | `push-<noticeId>-<subscriptionId>` | `deliverPush`. `sent`, `gone` (the core already deleted the subscription), `refused` and `skipped` complete the job. |
+| `notify-push` | `push-<hash of noticeId and subscriptionId>` | `deliverPush`. `sent`, `gone` (the core already deleted the subscription), `refused` and `skipped` complete the job. |
 | `notify-mail` | `mail-<noticeId>` | `deliverMail`. The mailer gets the idempotency key `notice-<id>`. |
 
 A job id that already exists keeps the first job, so adding a notice twice, or
@@ -73,9 +73,11 @@ window, or after a million newer jobs in the same queue, is delivered again.
 
 ### Ids the queue would refuse
 
-A queue id is 1 to 256 characters with no `{` or `}`. When `notice-<id>`,
-`push-<noticeId>-<subscriptionId>` or `mail-<noticeId>` does not fit (an empty
-or very long `newId`, or one with braces), the job id becomes
+A push job id is always `push-<base64url(SHA-256)>` of the notice id and the
+subscription id (joined by a NUL character), so two different pairs never share
+an id. A queue id is 1 to 256 characters with no `{` or `}`: when `notice-<id>`
+or `mail-<noticeId>` does not fit (an empty or very long `newId`, or one with
+braces), the job id becomes
 `<prefix>-<base64url(SHA-256(raw))>` (43 characters): stable for the same
 input, so the de-duplication still holds. The payload keeps the real ids. Keep
 your `newId` free of braces and short anyway, so the job ids stay readable.

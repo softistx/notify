@@ -112,7 +112,7 @@ export type PushOutcome =
  * `createWebPushSender(...)` result is assignable as is (a type-level spec
  * holds it). `payload` is JSON text of at most 3993 bytes.
  */
-export interface PushSenderPort {
+export interface PushSender {
 	send(
 		target: PushTarget,
 		payload: string,
@@ -142,8 +142,8 @@ export interface PushKey {
  * key-ring that rotates (`@softistx/push`'s `VapidKeyRing`) is seen without a
  * restart.
  */
-export interface PushSender {
-	readonly sender: PushSenderPort;
+export interface PushOptions {
+	readonly sender: PushSender;
 	readonly keys: { readonly current: PushKey } | null;
 }
 
@@ -187,7 +187,7 @@ export interface Rendering {
 	readonly href: string;
 }
 
-export type Render = (
-	notice: Notice,
+export type Render<T extends string = string> = (
+	notice: Notice<T>,
 	context: RenderContext,
 ) => Rendering | Promise<Rendering>;

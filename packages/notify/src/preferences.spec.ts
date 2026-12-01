@@ -80,12 +80,12 @@ describe('preferences: push', () => {
 		const on = await makeNotify({
 			push: { keys: { publicKey: 'pk', kid: 'k1' } },
 		}).notify.preferences.get(ADA);
-		expect(on.push).toEqual({ available: true, publicKey: 'pk', keyId: 'k1' });
+		expect(on.push).toEqual({ available: true, publicKey: 'pk', kid: 'k1' });
 		const off = await makeNotify({ push: false }).notify.preferences.get(ADA);
 		expect(off.push).toEqual({
 			available: false,
 			publicKey: null,
-			keyId: null,
+			kid: null,
 		});
 	});
 });

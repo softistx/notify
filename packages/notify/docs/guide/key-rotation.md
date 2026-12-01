@@ -16,6 +16,9 @@ so a rotation never kills the devices already subscribed.
    at start-up, so a rotation is seen after a restart. (`createNotify` reads
    `keys.current` on every call, so an app that holds its own mutable wrapper
    with a `current` getter over a reloaded ring is followed without one.)
+   Pass the **same** ring object to the sender (`createWebPushSender({ keyRing })`)
+   and to `push.keys`: with two copies, subscriptions record a key the sender
+   no longer signs with (`unknown-key`).
 3. **Clients move on their own.** `preferences.get(...).push.publicKey` now
    answers the new key. The UI calls `subscribe(publicKey)` again; the browser
    replaces the old subscription and reports the endpoint it replaced
@@ -39,5 +42,5 @@ push-keys public --file /run/secrets/push-vapid.json   # current kid and public 
 ```
 
 The two ids a subscription may carry are `kid` (the key it was made under) and
-the ring's current one (`keyId` in `preferences.get`). A mismatch is normal
+the ring's current one (`kid` in `preferences.get`). A mismatch is normal
 after a rotation until the device subscribes again.

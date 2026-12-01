@@ -5,25 +5,31 @@ import { createNotices } from './notices';
 import type {
 	Dispatcher,
 	EndpointCheck,
+	ListNoticesQuery,
 	Mailer,
 	NoticeStore,
-	PushSender,
+	PushOptions,
 	Recipients,
 	Render,
 } from './ports';
-import { createPreferences } from './preferences';
+import {
+	createPreferences,
+	type PreferencesUpdate,
+	type PreferencesView,
+} from './preferences';
 import { createSubscriptions } from './subscriptions';
-import type { Recipient } from './types';
+import type { Notice, NoticeConnection, NoticeInput, Recipient } from './types';
 
-export interface NotifyOptions {
-	readonly catalogue: Catalogue;
+export interface NotifyOptions<T extends string = string> {
+	/** The notice types; `defineNotices` keeps their ids, which type `notify`, `render` and `preferences.update`. */
+	readonly catalogue: Catalogue<T>;
 	readonly store: NoticeStore;
 	readonly dispatcher: Dispatcher;
 	/** Words a notice for a locale and a channel; the app owns the text. */
-	readonly render: Render;
+	readonly render: Render<T>;
 	readonly recipients: Recipients;
 	/** Without it, push is unavailable and `subscribePush` answers `push-unavailable`. */
-	readonly push?: PushSender;
+	readonly push?: PushOptions;
 	/** Without it, mail is skipped. Needs `baseUrl`. */
 	readonly mail?: Mailer;
 	/**
@@ -67,7 +73,7 @@ function originOf(baseUrl: string): string {
 	return url.origin;
 }
 
-function mailBase(options: NotifyOptions): string | undefined {
+function mailBase(options: NotifyOptions<string>): string | undefined {
 	if (options.baseUrl !== undefined) return originOf(options.baseUrl);
 	if (options.mail) {
 		throw new TypeError(
@@ -78,11 +84,16 @@ function mailBase(options: NotifyOptions): string | undefined {
 }
 
 /** Builds the service from its catalogue and ports. */
-export function createNotify(options: NotifyOptions) {
+export function createNotify<T extends string = string>(
+	options: NotifyOptions<T>,
+) {
 	const clock = options.clock ?? (() => new Date());
 	const newId = options.newId ?? (() => crypto.randomUUID());
-	const { catalogue, store, push } = options;
-	const baseUrl = mailBase(options);
+	const { store, push } = options;
+	// The core reads ids as plain strings; the typed ids are the public surface.
+	const catalogue = options.catalogue as Catalogue;
+	const render = options.render as Render;
+	const baseUrl = mailBase(options as NotifyOptions);
 	const notices = createNotices({
 		catalogue,
 		store,
@@ -92,7 +103,7 @@ export function createNotify(options: NotifyOptions) {
 	});
 	const listing = {
 		store,
-		render: options.render,
+		render,
 		recipients: options.recipients,
 		defaultLocale: options.defaultLocale ?? 'en',
 	};
@@ -103,10 +114,11 @@ export function createNotify(options: NotifyOptions) {
 		clock,
 		newId,
 	});
+	const preferences = createPreferences({ catalogue, store, push });
 	const delivery = createDelivery({
 		catalogue,
 		store,
-		render: options.render,
+		render,
 		recipients: options.recipients,
 		push,
 		mail: options.mail,
@@ -115,16 +127,25 @@ export function createNotify(options: NotifyOptions) {
 		onWarning: options.onWarning,
 	});
 	return {
-		notify: notices.notify,
+		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. */
+		notify: (recipient: Recipient, input: NoticeInput<T>) =>
+			notices.notify(recipient, input) as Promise<Notice<T> | null>,
 		notices: {
+			/** One page of the in-app centre; `first` is 20 by default, at most 100. */
 			list: (
 				recipient: Recipient,
-				query: { first: number; after?: string; unread?: boolean },
-			) => listNotices(listing, recipient, query),
+				query: Omit<ListNoticesQuery, 'first'> & { first?: number },
+			) =>
+				listNotices(listing, recipient, query) as Promise<NoticeConnection<T>>,
 		},
 		markRead: notices.markRead,
 		markSeen: notices.markSeen,
-		preferences: createPreferences({ catalogue, store, push }),
+		preferences: {
+			get: (recipient: Recipient) =>
+				preferences.get(recipient) as Promise<PreferencesView<T>>,
+			update: (recipient: Recipient, change: PreferencesUpdate<T>) =>
+				preferences.update(recipient, change) as Promise<PreferencesView<T>>,
+		},
 		subscribePush: subscriptions.subscribe,
 		unsubscribePush: subscriptions.unsubscribe,
 		planDelivery: delivery.planDelivery,
@@ -134,4 +155,6 @@ export function createNotify(options: NotifyOptions) {
 	};
 }
 
-export type Notify = ReturnType<typeof createNotify>;
+export type Notify<T extends string = string> = ReturnType<
+	typeof createNotify<T>
+>;

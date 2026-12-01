@@ -179,12 +179,11 @@ came from elsewhere (a secret manager).
   `vapid` pair the `kid` is ignored.
 - CLI `push-keys generate|rotate|prune|public` (the package's `bin`).
 - `generateVapidKeys()`, `checkVapidKeys(config)` (the problems, empty when
-  usable), `assertVapidKeys(config)` (throws), `normalizeVapidKeys(config)`
-  (unpadded base64url), `WebPushConfigError` (`problems`).
-- `checkEndpoint(endpoint, { allowedHosts? })`, `isSafeEndpoint`.
-- `signVapidJwt`, `verifyVapidJwt`, `vapidAuthorization`, `VAPID_TOKEN_SECONDS`
-  (12 h), `MAX_PAYLOAD_BYTES` (3993), `parseRetryAfter`, `outcomeOf`,
-  `toBase64Url`, `fromBase64Url`.
+  usable), `assertVapidKeys(config)` (throws), `loadVapidKeyFile`, `parseVapidKeyRing`,
+  `WebPushConfigError` (`problems`).
+- `checkEndpoint(endpoint, { allowedHosts? })`.
+- `signVapidJwt`, `verifyVapidJwt`, `VAPID_TOKEN_SECONDS` (12 h),
+  `MAX_PAYLOAD_BYTES` (3993).
 - Key file types: `VapidKeyFile` (`{ format, subject, keys }`) and `VapidKeyEntry` (`{ kid, publicKey, privateKey, createdAt }`).
 - `SendOutcome` is `{ kind: 'sent'; status; location? } | { kind: 'gone'; status } | { kind: 'retryable'; status?; retryAfterMs?; error? } | { kind: 'refused'; reason: RefusalReason; status?; detail? }`.
 - Types: `PushSubscriptionData`, `VapidConfig`, `SendOptions`, `SendOutcome`,

@@ -63,8 +63,8 @@ fake values.
 ```sh
 bun install
 bun run lint            # biome lint (bun run fix to apply)
+bun run build           # before typecheck: notify-mongo's typecheck reads notify's dist
 bun run typecheck
-bun run build
 bun run verify:artifacts
 bun run changeset:private
 bun run plugins:index   # then git diff --exit-code plugins

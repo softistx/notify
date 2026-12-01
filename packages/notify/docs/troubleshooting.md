@@ -18,10 +18,18 @@ const keyRing = await loadVapidKeyFile('/run/secrets/push-vapid.json'); // null:
 ## `NotifyError: invalid-subscription`
 
 `subscribePush` refused the device. The message says why: no `endpoint`,
-`keys.p256dh` or `keys.auth`; an endpoint that is not an https URL; or a
+`keys.p256dh` or `keys.auth`; a `p256dh` that is not a 65-byte uncompressed
+P-256 point or an `auth` that is not 16 bytes (base64url); an endpoint over
+2048 characters or that is not an https URL; or a
 `checkEndpoint` that said no (`The endpoint is refused: ...`, usually a host
 outside `allowedHosts`). Log the message (never `keys`), and add the push
 service's host to `allowedHosts` only when it is a real one.
+
+## `NotifyError: invalid-argument`
+
+A call got an argument it cannot use: `markRead` with more than 100 ids (use
+`'all'`, or page), `markSeen` with an invalid `Date`, or `preferences.update`
+with a `null` map of channels for a type. Fix the caller; nothing was written.
 
 ## `NotifyError: unknown-type`
 
@@ -98,7 +106,7 @@ secret with the app's uid). The details are in
 
 ## The same notice is delivered again, or not at all, after a queue trim
 
-Job ids are `notice-<id>`, `push-<noticeId>-<subscriptionId>` and
+Job ids are `notice-<id>`, `push-<hash of noticeId and subscriptionId>` and
 `mail-<noticeId>`. A job id that exists keeps the first job, which is the
 idempotency, for a day or the last 1,000,000 jobs of the queue, whichever
 trims first. An id that is empty, over 256 characters or holds `{` or `}`

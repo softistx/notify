@@ -8,13 +8,13 @@
 
 export {
 	noticeCollections,
-	notices,
-	notificationPreferences,
+	notifyNotices,
+	notifyPreferences,
+	notifyPushSubscriptions,
 	partitionedNoticeCollections,
-	partitionedNotices,
-	partitionedNotificationPreferences,
-	partitionedPushSubscriptions,
-	pushSubscriptions,
+	partitionedNotifyNotices,
+	partitionedNotifyPreferences,
+	partitionedNotifyPushSubscriptions,
 } from './collections';
 export type { PartitionOption } from './partition';
 export {

@@ -1,21 +1,21 @@
 import { getCollection, type TypedCollection } from '@softistx/mongo';
 import type { Db } from 'mongodb';
 import {
-	notices,
-	notificationPreferences,
-	partitionedNotices,
-	partitionedNotificationPreferences,
-	partitionedPushSubscriptions,
-	pushSubscriptions,
+	notifyNotices,
+	notifyPreferences,
+	notifyPushSubscriptions,
+	partitionedNotifyNotices,
+	partitionedNotifyPreferences,
+	partitionedNotifyPushSubscriptions,
 } from './collections';
 import type { Partition } from './partition';
 
-export type NoticeCollection = TypedCollection<typeof notices>['raw'];
+export type NoticeCollection = TypedCollection<typeof notifyNotices>['raw'];
 export type PreferenceCollection = TypedCollection<
-	typeof notificationPreferences
+	typeof notifyPreferences
 >['raw'];
 export type SubscriptionCollection = TypedCollection<
-	typeof pushSubscriptions
+	typeof notifyPushSubscriptions
 >['raw'];
 
 export interface Handles {
@@ -30,19 +30,21 @@ export function handlesOf(db: Db, partition: Partition): Handles {
 	return {
 		notices: getCollection(
 			db,
-			partitioned ? (partitionedNotices as unknown as typeof notices) : notices,
+			partitioned
+				? (partitionedNotifyNotices as unknown as typeof notifyNotices)
+				: notifyNotices,
 		).raw,
 		preferences: getCollection(
 			db,
 			partitioned
-				? (partitionedNotificationPreferences as unknown as typeof notificationPreferences)
-				: notificationPreferences,
+				? (partitionedNotifyPreferences as unknown as typeof notifyPreferences)
+				: notifyPreferences,
 		).raw,
 		subscriptions: getCollection(
 			db,
 			partitioned
-				? (partitionedPushSubscriptions as unknown as typeof pushSubscriptions)
-				: pushSubscriptions,
+				? (partitionedNotifyPushSubscriptions as unknown as typeof notifyPushSubscriptions)
+				: notifyPushSubscriptions,
 		).raw,
 	};
 }

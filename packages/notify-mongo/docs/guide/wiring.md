@@ -8,13 +8,13 @@ import { syncNoticeStore } from '@softistx/notify-mongo';
 const report = await syncNoticeStore(db); // needs dbAdmin; run it at deploy time
 ```
 
-It creates `notices`, `notificationPreferences` and `pushSubscriptions` with their `$jsonSchema` validators and indexes, and returns what it changed. A second run changes nothing. An application that deploys with `@softistx/mongo`'s `syncAll(db)` can import the definitions instead:
+It creates `notifyNotices`, `notifyPreferences` and `notifyPushSubscriptions` with their `$jsonSchema` validators and indexes, and returns what it changed. A second run changes nothing. An application that deploys with `@softistx/mongo`'s `syncAll(db)` can import the definitions instead:
 
 ```ts
 import {
-	notices,
-	notificationPreferences,
-	pushSubscriptions,
+	notifyNotices,
+	notifyPreferences,
+	notifyPushSubscriptions,
 } from '@softistx/notify-mongo';
 ```
 
@@ -37,7 +37,7 @@ const a = createNoticeStore(db, { partition: 'issuer-a' });
 const b = createNoticeStore(db, { partition: 'issuer-b' });
 ```
 
-One layout, three more collections (`partitionedNotices`, `partitionedNotificationPreferences`, `partitionedPushSubscriptions`), shared by every partition and left alongside the default ones. A partition is a non-empty string; an empty or non-string one throws a `TypeError` at construction.
+One layout, three more collections (`partitionedNotifyNotices`, `partitionedNotifyPreferences`, `partitionedNotifyPushSubscriptions`), shared by every partition and left alongside the default ones. A partition is a non-empty string; an empty or non-string one throws a `TypeError` at construction.
 
 ## What a failure looks like
 

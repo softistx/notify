@@ -6,7 +6,7 @@ Nothing in progress.
 
 ## Next
 
-Nothing yet.
+- **Retention (TTL) for notices.** A `ttl` option that expires old notices, so the collection does not grow without bound.
 
 ## Later
 

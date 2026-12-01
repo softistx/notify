@@ -3,7 +3,6 @@ import { jobId } from './ids';
 
 describe('jobId', () => {
 	test('a valid id is kept as is', async () => {
-		expect(await jobId('push', 'n1', 's1')).toBe('push-n1-s1');
 		expect(await jobId('notice', 'n1')).toBe('notice-n1');
 	});
 
@@ -18,8 +17,15 @@ describe('jobId', () => {
 		);
 	});
 
-	test('the composed push id is what is checked', async () => {
-		const id = await jobId('push', 'n'.repeat(130), 's'.repeat(130));
+	test('a push id always hashes the pair, so two pairs never collide', async () => {
+		const id = await jobId('push', 'n1', 's1');
 		expect(id).toMatch(/^push-[A-Za-z0-9_-]{43}$/);
+		expect(await jobId('push', 'n1', 's1')).toBe(id);
+		expect(await jobId('push', 'a-b', 'c')).not.toBe(
+			await jobId('push', 'a', 'b-c'),
+		);
+		expect(await jobId('push', 'n'.repeat(130), 's'.repeat(130))).toMatch(
+			/^push-[A-Za-z0-9_-]{43}$/,
+		);
 	});
 });

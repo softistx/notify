@@ -121,7 +121,7 @@ describe('a rotating key', () => {
 		expect((await h.notify.preferences.get(ADA)).push).toEqual({
 			available: true,
 			publicKey: 'pk2',
-			keyId: 'k2',
+			kid: 'k2',
 		});
 		h.push?.setKey(null);
 		expect((await h.notify.preferences.get(ADA)).push.available).toBe(false);

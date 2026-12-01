@@ -21,6 +21,14 @@ VAPID_SUBJECT=mailto:ops@example.com
 that does not belong to the private key. Run the same check on its own with
 `checkVapidKeys`, which returns the problems instead of throwing.
 
+### Rotating keys
+
+To replace the key without losing subscriptions, keep the identity in a key
+file (`push-keys generate`, `rotate`, `prune`; see the README) and pass the
+ring: `createWebPushSender({ keyRing: await loadVapidKeyFile(path) })`. New
+subscriptions use `keyRing.current`; store its `kid` with each, and send with
+`{ kid }`. A `kid` the ring lacks is refused as `unknown-key`.
+
 ## 2. Subscribe in the browser
 
 The browser needs the public key:
@@ -105,7 +113,7 @@ must not follow redirects), `timeoutMs` (a finite integer above 0, default
 | `refused` | final: 400, 401, 403, 413, other 4xx (408 aside), a redirect, or a local refusal |
 
 `refused` carries a `reason`: `invalid-endpoint`, `invalid-subscription`,
-`invalid-options`, `payload-too-large` (all decided before any request) or
+`invalid-options`, `unknown-key`, `payload-too-large` (all decided before any request) or
 `rejected` (the service answered, see `status`).
 
 A retry loop keeps the caller's policy: respect `retryAfterMs`, cap the number

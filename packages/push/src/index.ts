@@ -6,6 +6,8 @@ export {
 	type EndpointOptions,
 	isSafeEndpoint,
 } from './endpoint';
+export { loadVapidKeyFile } from './keyfile';
+export type { VapidKeyEntry, VapidKeyFile } from './keyfile-schema';
 export {
 	assertVapidKeys,
 	checkVapidKeys,
@@ -13,6 +15,11 @@ export {
 	normalizeVapidKeys,
 	WebPushConfigError,
 } from './keys';
+export {
+	createVapidKeyRing,
+	parseVapidKeyRing,
+	type VapidKeyRing,
+} from './ring';
 export {
 	createWebPushSender,
 	outcomeOf,

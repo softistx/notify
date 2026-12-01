@@ -26,6 +26,11 @@ export interface SendOptions {
 	urgency?: PushUrgency;
 	/** Replaces a pending message with the same topic: up to 32 base64url characters. */
 	topic?: string;
+	/**
+	 * With a key ring: the key id the subscription was made under. Omitted, the
+	 * current key signs; an id the ring does not hold is refused as `unknown-key`.
+	 */
+	kid?: string;
 }
 
 /** Why a send was refused for good. */
@@ -34,6 +39,7 @@ export type RefusalReason =
 	| 'invalid-subscription'
 	| 'invalid-options'
 	| 'payload-too-large'
+	| 'unknown-key'
 	| 'rejected';
 
 /**

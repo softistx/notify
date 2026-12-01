@@ -27,6 +27,9 @@
 		},
 		"./package.json": "./package.json"
 	},
+	"bin": {
+		"push-keys": "./dist/cli/main.js"
+	},
 	"keywords": [
 		"web-push",
 		"vapid",
@@ -52,7 +55,8 @@
 	"nxgt": {
 		"entrypoints": [
 			"src/index.ts",
-			"src/testing.ts"
+			"src/testing.ts",
+			"src/cli/main.ts"
 		]
 	},
 	"peerDependencies": {

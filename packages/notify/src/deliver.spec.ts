@@ -71,7 +71,7 @@ describe('deliver: push', () => {
 		const gone = makeNotify({ contact: { locale: 'en', canReceive: false } });
 		const none = makeNotify({ contact: null });
 		for (const h of [gone, none]) {
-			await h.store.insertSubscription({
+			await h.store.upsertSubscription({
 				id: 's',
 				iss: ADA.iss,
 				sub: ADA.sub,
@@ -88,7 +88,9 @@ describe('deliver: push', () => {
 			expect(h.push?.sent).toEqual([]);
 		}
 	});
+});
 
+describe('deliver: push outcomes', () => {
 	test('sent records the last success; gone deletes the subscription', async () => {
 		const h = makeNotify({
 			push: {
@@ -218,7 +220,9 @@ describe('deliver: mail', () => {
 			).mail,
 		).toBeNull();
 	});
+});
 
+describe('deliver: mail content', () => {
 	test('locked mail goes out whatever the user chose', async () => {
 		const h = makeNotify();
 		await h.notify.deliver({ noticeId: (await noticeOf(h, 'security')).id });
@@ -230,7 +234,7 @@ describe('deliver: mail', () => {
 			render: () => ({
 				title: 't',
 				body: '<b>&',
-				href: 'https://app.example/x',
+				href: '/x?a=1&b=2',
 			}),
 		});
 		await h.notify.preferences.update(ADA, {
@@ -240,6 +244,21 @@ describe('deliver: mail', () => {
 		await h.notify.deliver({ noticeId: (await noticeOf(h, 'comment')).id });
 		expect(h.mail?.sent[0]?.html).toContain('&lt;b&gt;&amp;');
 		expect(h.mail?.sent[0]?.text).toContain('<b>&');
+		expect(h.mail?.sent[0]?.text).toContain('https://app.example/x?a=1&b=2');
+		expect(h.mail?.sent[0]?.html).toContain(
+			'href="https://app.example/x?a=1&amp;b=2"',
+		);
+	});
+
+	test('refuses an href that is not an app path, as push does', async () => {
+		const h = makeNotify({
+			render: () => ({ title: 't', href: 'https://evil.example/x' }),
+		});
+		const report = await h.notify.deliver({
+			noticeId: (await noticeOf(h, 'invoice')).id,
+		});
+		expect(report.mail).toEqual({ status: 'refused', reason: 'invalid-url' });
+		expect(h.mail?.sent).toEqual([]);
 	});
 
 	test('a refused message completes; any other failure throws', async () => {

@@ -43,6 +43,8 @@ export function makeNotify(
 		push?: Partial<Parameters<typeof createFakePushSender>[0]> | false;
 		mail?: boolean;
 		render?: Render;
+		/** Extra options for `createNotify`, last so they win. */
+		notifyOptions?: Partial<NotifyOptions>;
 	} = {},
 ) {
 	const store = createMemoryStore();
@@ -63,7 +65,8 @@ export function makeNotify(
 		render: options.render ?? render,
 		recipients: { contact: async () => contact },
 		...(push && { push }),
-		...(mail && { mail }),
+		...(mail && { mail, baseUrl: 'https://app.example' }),
+		...(options.notifyOptions ?? {}),
 		clock: () => new Date(Date.UTC(2030, 0, 1, 0, 0, tick++)),
 		newId: () => `id-${++sequence}`,
 	};

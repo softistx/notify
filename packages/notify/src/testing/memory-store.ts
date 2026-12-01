@@ -16,24 +16,17 @@ interface MutablePreferences {
 	seenUpTo: Date | null;
 }
 
-/** A `NoticeStore` in memory, for specs. Nothing is shared between instances. */
-export function createMemoryStore(): NoticeStore {
-	const notices: Notice[] = [];
-	const preferences = new Map<string, MutablePreferences>();
-	const subscriptions: PushSubscriptionRecord[] = [];
+const owns = (
+	recipient: Recipient,
+	row: { iss: string; sub: string },
+): boolean => row.iss === recipient.iss && row.sub === recipient.sub;
 
-	const own = (recipient: Recipient, notice: Notice): boolean =>
-		notice.iss === recipient.iss && notice.sub === recipient.sub;
-	const prefsOf = (recipient: Recipient): MutablePreferences => {
-		const key = keyOf(recipient);
-		let value = preferences.get(key);
-		if (!value) {
-			value = { overrides: {}, showPreviews: false, seenUpTo: null };
-			preferences.set(key, value);
-		}
-		return value;
-	};
+type NoticeMethods = Pick<
+	NoticeStore,
+	'insertNotice' | 'getNotice' | 'listNotices' | 'countUnread' | 'markRead'
+>;
 
+function noticeMethods(notices: Notice[]): NoticeMethods {
 	return {
 		async insertNotice(notice) {
 			notices.push(notice);
@@ -47,7 +40,7 @@ export function createMemoryStore(): NoticeStore {
 				.map((notice, index) => ({ notice, index }))
 				.filter(
 					({ notice }) =>
-						own(recipient, notice) &&
+						owns(recipient, notice) &&
 						notice.inApp &&
 						(!query.unread || notice.readAt === null),
 				)
@@ -67,14 +60,14 @@ export function createMemoryStore(): NoticeStore {
 		async countUnread(recipient) {
 			return notices.filter(
 				(notice) =>
-					own(recipient, notice) && notice.inApp && notice.readAt === null,
+					owns(recipient, notice) && notice.inApp && notice.readAt === null,
 			).length;
 		},
 		async markRead(recipient, ids, at) {
 			let changed = 0;
 			notices.forEach((notice, index) => {
 				if (
-					!own(recipient, notice) ||
+					!owns(recipient, notice) ||
 					!notice.inApp ||
 					notice.readAt !== null ||
 					(ids !== 'all' && !ids.includes(notice.id))
@@ -86,7 +79,27 @@ export function createMemoryStore(): NoticeStore {
 			});
 			return changed;
 		},
+	};
+}
 
+type PreferenceMethods = Pick<
+	NoticeStore,
+	'getPreferences' | 'setOverrides' | 'setShowPreviews' | 'advanceSeenUpTo'
+>;
+
+function preferenceMethods(
+	preferences: Map<string, MutablePreferences>,
+): PreferenceMethods {
+	const prefsOf = (recipient: Recipient): MutablePreferences => {
+		const key = keyOf(recipient);
+		let value = preferences.get(key);
+		if (!value) {
+			value = { overrides: {}, showPreviews: false, seenUpTo: null };
+			preferences.set(key, value);
+		}
+		return value;
+	};
+	return {
 		async getPreferences(recipient) {
 			const value = preferences.get(keyOf(recipient));
 			if (!value) return null;
@@ -113,7 +126,24 @@ export function createMemoryStore(): NoticeStore {
 			const prefs = prefsOf(recipient);
 			if (!prefs.seenUpTo || upTo > prefs.seenUpTo) prefs.seenUpTo = upTo;
 		},
+	};
+}
 
+type SubscriptionMethods = Pick<
+	NoticeStore,
+	| 'getSubscription'
+	| 'findSubscriptionByEndpoint'
+	| 'listSubscriptions'
+	| 'upsertSubscription'
+	| 'deleteSubscription'
+	| 'deleteSubscriptionByEndpoint'
+	| 'markSubscriptionSuccess'
+>;
+
+function subscriptionMethods(
+	subscriptions: PushSubscriptionRecord[],
+): SubscriptionMethods {
+	return {
 		async getSubscription(id) {
 			return subscriptions.find((sub) => sub.id === id) ?? null;
 		},
@@ -123,9 +153,7 @@ export function createMemoryStore(): NoticeStore {
 		async listSubscriptions(recipient) {
 			return subscriptions
 				.map((sub, index) => ({ sub, index }))
-				.filter(
-					({ sub }) => sub.iss === recipient.iss && sub.sub === recipient.sub,
-				)
+				.filter(({ sub }) => owns(recipient, sub))
 				.sort(
 					(a, b) =>
 						a.sub.createdAt.getTime() - b.sub.createdAt.getTime() ||
@@ -133,7 +161,13 @@ export function createMemoryStore(): NoticeStore {
 				)
 				.map(({ sub }) => sub);
 		},
-		async insertSubscription(subscription) {
+		async upsertSubscription(subscription) {
+			// One synchronous step: no window with two owners of an endpoint.
+			for (let at = subscriptions.length - 1; at >= 0; at -= 1) {
+				if (subscriptions[at]?.endpoint === subscription.endpoint) {
+					subscriptions.splice(at, 1);
+				}
+			}
 			subscriptions.push(subscription);
 		},
 		async deleteSubscription(id) {
@@ -144,10 +178,7 @@ export function createMemoryStore(): NoticeStore {
 		},
 		async deleteSubscriptionByEndpoint(recipient, endpoint) {
 			const at = subscriptions.findIndex(
-				(sub) =>
-					sub.endpoint === endpoint &&
-					sub.iss === recipient.iss &&
-					sub.sub === recipient.sub,
+				(sub) => sub.endpoint === endpoint && owns(recipient, sub),
 			);
 			if (at === -1) return false;
 			subscriptions.splice(at, 1);
@@ -158,5 +189,14 @@ export function createMemoryStore(): NoticeStore {
 			const found = subscriptions[index];
 			if (found) subscriptions[index] = { ...found, lastSuccessAt: at };
 		},
+	};
+}
+
+/** A `NoticeStore` in memory, for specs. Nothing is shared between instances. */
+export function createMemoryStore(): NoticeStore {
+	return {
+		...noticeMethods([]),
+		...preferenceMethods(new Map()),
+		...subscriptionMethods([]),
 	};
 }

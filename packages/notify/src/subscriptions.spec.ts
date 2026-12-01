@@ -6,7 +6,7 @@ describe('subscribePush', () => {
 	test('is push-unavailable without a sender or without keys', async () => {
 		for (const options of [
 			{ push: false as const },
-			{ push: { available: false } },
+			{ push: { keys: null } },
 		]) {
 			const { notify } = makeNotify(options);
 			const error = await notify
@@ -34,7 +34,9 @@ describe('subscribePush', () => {
 	});
 
 	test('stores the device under the current key id, without returning its keys', async () => {
-		const { notify, store } = makeNotify({ push: { kid: 'k2' } });
+		const { notify, store } = makeNotify({
+			push: { keys: { kid: 'k2', publicKey: 'pk2' } },
+		});
 		const result = await notify.subscribePush(ADA, subscriptionJson(1));
 		expect(Object.keys(result).sort()).toEqual(['endpoint', 'id']);
 		const [stored] = await store.listSubscriptions(ADA);

@@ -1,6 +1,7 @@
 import type {
 	Dispatcher,
 	Mailer,
+	PushKey,
 	PushOutcome,
 	PushSender,
 	PushSendOptions,
@@ -35,22 +36,35 @@ export interface SentPush {
 /** A `PushSender` that records what it was asked and answers a scripted outcome. */
 export function createFakePushSender(
 	options: {
-		available?: boolean;
-		publicKey?: string | null;
-		kid?: string | null;
+		/** The current key; `null` leaves push unavailable. */
+		keys?: PushKey | null;
 		/** The outcome for each send; `sent` by default. */
 		outcome?: (target: PushTarget) => PushOutcome;
 	} = {},
-): PushSender & { readonly sent: SentPush[] } {
+): PushSender & {
+	readonly sent: SentPush[];
+	/** Rotates the key (or removes it with `null`), as a key-ring would. */
+	setKey(key: PushKey | null): void;
+} {
 	const sent: SentPush[] = [];
+	let key: PushKey | null =
+		options.keys === undefined
+			? { kid: 'fake-kid', publicKey: 'fake-public-key' }
+			: options.keys;
 	return {
-		available: options.available ?? true,
-		publicKey: options.publicKey ?? 'fake-public-key',
-		kid: options.kid ?? 'fake-kid',
 		sent,
-		async send(target, payload, sendOptions) {
-			sent.push({ target, payload, options: sendOptions });
-			return options.outcome?.(target) ?? { kind: 'sent' };
+		setKey(next) {
+			key = next;
+		},
+		// Read on every access, as a rotating key-ring is.
+		get keys() {
+			return key === null ? null : { current: key };
+		},
+		sender: {
+			async send(target, payload, sendOptions) {
+				sent.push({ target, payload, options: sendOptions });
+				return options.outcome?.(target) ?? { kind: 'sent' };
+			},
 		},
 	};
 }

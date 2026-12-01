@@ -45,6 +45,17 @@ List every note an app may have to act on and `Grep` each in the app (the
 import, option, error code or collection it names). Apply only what the app
 uses.
 
+Known shapes in `@softistx/notify` (pre-1.0), when the app uses them:
+
+- `push` is `{ sender, keys }`, no longer a sender with `available`,
+  `publicKey` and `kid`; `keys.current` is read per call, so pass the key-ring.
+- `mail` needs `baseUrl` (an https origin); mail links are `href` resolved
+  against it, and `href` must be an app path on every channel.
+- A `NoticeStore` implements `upsertSubscription` (replace by endpoint,
+  atomic) in place of `insertSubscription`.
+- `deliver` is `planDelivery` followed by the seams; a retry re-sends the
+  channels that already went out.
+
 ## 4. Apply and verify
 
 Bump the ranges, install, apply each migration, then run the app's typecheck

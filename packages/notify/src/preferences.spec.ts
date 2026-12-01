@@ -73,10 +73,12 @@ describe('preferences', () => {
 			.catch((e: unknown) => e);
 		expect((channel as NotifyError).code).toBe('unknown-channel');
 	});
+});
 
+describe('preferences: push', () => {
 	test('reports whether push is available, with its key', async () => {
 		const on = await makeNotify({
-			push: { publicKey: 'pk', kid: 'k1' },
+			push: { keys: { publicKey: 'pk', kid: 'k1' } },
 		}).notify.preferences.get(ADA);
 		expect(on.push).toEqual({ available: true, publicKey: 'pk', keyId: 'k1' });
 		const off = await makeNotify({ push: false }).notify.preferences.get(ADA);

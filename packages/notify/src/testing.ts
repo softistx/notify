@@ -1,3 +1,4 @@
+export type { NoticeStoreSuiteOptions } from './testing/conformance';
 export { describeNoticeStore } from './testing/conformance';
 export type { SentMail, SentPush } from './testing/fakes';
 export {

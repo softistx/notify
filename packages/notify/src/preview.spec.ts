@@ -42,6 +42,11 @@ describe('app path', () => {
 			'https://evil.example',
 			'inbox',
 			'/\\evil',
+			'/\t/evil.com/x',
+			'/\n/evil.com',
+			'/a b',
+			'/\u00a0x',
+			'',
 		]) {
 			expect(isAppPath(url)).toBe(false);
 		}

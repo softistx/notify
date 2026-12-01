@@ -23,14 +23,19 @@ export interface NoticeStore {
 	insertNotice(notice: Notice): Promise<void>;
 	/** By id alone: the delivery job knows no recipient. */
 	getNotice(id: string): Promise<Notice | null>;
-	/** In-app notices only, newest first; returns up to `first + 1` rows so the caller sees a next page. */
+	/**
+	 * In-app notices only, newest first; notices created at the same instant
+	 * come later-inserted first, so a cursor never skips or repeats one. Returns
+	 * up to `first + 1` rows so the caller sees a next page. An `after` that
+	 * matches no notice returns no rows.
+	 */
 	listNotices(
 		recipient: Recipient,
 		query: ListNoticesQuery,
 	): Promise<readonly Notice[]>;
 	/** In-app notices not read. */
 	countUnread(recipient: Recipient): Promise<number>;
-	/** Marks the given ids (or every unread one) read; returns how many changed. */
+	/** Marks the given ids (or every unread one) read; returns how many changed. A notice kept out of the centre (`inApp: false`) is never changed. */
 	markRead(
 		recipient: Recipient,
 		ids: readonly string[] | 'all',
@@ -59,7 +64,13 @@ export interface NoticeStore {
 	listSubscriptions(
 		recipient: Recipient,
 	): Promise<readonly PushSubscriptionRecord[]>;
-	insertSubscription(subscription: PushSubscriptionRecord): Promise<void>;
+	/**
+	 * Stores the subscription and removes any other one on the same endpoint,
+	 * whoever owns it, in one atomic step: an endpoint is unique, and the last
+	 * subscriber owns it. A store that does it in two steps leaves a window with
+	 * two owners (or none).
+	 */
+	upsertSubscription(subscription: PushSubscriptionRecord): Promise<void>;
 	/** Returns whether one was removed. */
 	deleteSubscription(id: string): Promise<boolean>;
 	/** Returns whether one of this recipient's was removed. */
@@ -67,6 +78,7 @@ export interface NoticeStore {
 		recipient: Recipient,
 		endpoint: string,
 	): Promise<boolean>;
+	/** An absent id changes nothing and does not throw. */
 	markSubscriptionSuccess(id: string, at: Date): Promise<void>;
 }
 
@@ -84,8 +96,6 @@ export interface PushTarget {
 export interface PushSendOptions {
 	readonly ttl: number;
 	readonly topic: string;
-	/** The VAPID key id the subscription was made under. */
-	readonly kid?: string | undefined;
 }
 
 export type PushOutcome =
@@ -95,19 +105,43 @@ export type PushOutcome =
 	| { readonly kind: 'refused'; readonly reason: string };
 
 /**
- * The Web Push sender, as the core needs it. Its own port: the core does not
- * import `@softistx/push`, whose sender fits it structurally.
+ * The Web Push sender, as the core needs it. `@softistx/push`'s
+ * `createWebPushSender(...)` result is assignable as is (a type-level spec
+ * holds it). `payload` is JSON text of at most 3993 bytes.
  */
-export interface PushSender {
-	readonly available: boolean;
-	readonly publicKey: string | null;
-	readonly kid: string | null;
-	/** `payload` is JSON text of at most 3993 bytes. */
+export interface PushSenderPort {
 	send(
 		target: PushTarget,
 		payload: string,
 		options: PushSendOptions,
 	): Promise<PushOutcome>;
+}
+
+/**
+ * What an endpoint check answers: `@softistx/push`'s `checkEndpoint(endpoint,
+ * { allowedHosts })` result fits, so an app passes `(endpoint) =>
+ * checkEndpoint(endpoint, { allowedHosts })`.
+ */
+export interface EndpointCheck {
+	readonly ok: boolean;
+	readonly reason?: string | undefined;
+}
+
+/** A VAPID key the subscriptions are made under. */
+export interface PushKey {
+	readonly kid: string;
+	readonly publicKey: string;
+}
+
+/**
+ * The push configuration. `keys` is `null` while no key is configured: push is
+ * then unavailable. `current` is read on every call, never copied, so a
+ * key-ring that rotates (`@softistx/push`'s `VapidKeyRing`) is seen without a
+ * restart.
+ */
+export interface PushSender {
+	readonly sender: PushSenderPort;
+	readonly keys: { readonly current: PushKey } | null;
 }
 
 /**

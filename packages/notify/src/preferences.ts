@@ -1,6 +1,7 @@
 import { BUILT_IN_DEFAULTS, type Catalogue } from './catalogue';
 import { NotifyError } from './errors';
-import type { NoticeStore } from './ports';
+import type { NoticeStore, PushSender } from './ports';
+import { pushInfo } from './push-state';
 import {
 	CHANNEL_IDS,
 	type ChannelId,
@@ -47,14 +48,51 @@ export function isChannelOn(
 	);
 }
 
+interface OverrideChange {
+	type: string;
+	channel: ChannelId;
+	value: boolean | null;
+}
+
+/** The overrides an update asks for, refused whole when a type, channel or lock is wrong. */
+function planChanges(
+	catalogue: Catalogue,
+	change: PreferencesUpdate,
+): OverrideChange[] {
+	const changes: OverrideChange[] = [];
+	for (const [type, channels] of Object.entries(change.value ?? {})) {
+		const definition = catalogue.types[type];
+		if (!definition)
+			throw new NotifyError('unknown-type', `Unknown type "${type}"`);
+		for (const [channel, value] of Object.entries(channels)) {
+			if (!CHANNEL_IDS.includes(channel as ChannelId)) {
+				throw new NotifyError(
+					'unknown-channel',
+					`Unknown channel "${channel}"`,
+				);
+			}
+			if (value === undefined) continue;
+			if (definition.locked?.includes(channel as ChannelId)) {
+				throw new NotifyError(
+					'channel-locked',
+					`Channel "${channel}" is locked for type "${type}"`,
+				);
+			}
+			changes.push({ type, channel: channel as ChannelId, value });
+		}
+	}
+	return changes;
+}
+
 export function createPreferences(options: {
 	catalogue: Catalogue;
 	store: NoticeStore;
-	push: { available: boolean; publicKey: string | null; kid: string | null };
+	push: PushSender | undefined;
 }) {
 	const { catalogue, store, push } = options;
 	async function get(recipient: Recipient): Promise<PreferencesView> {
 		const stored = await store.getPreferences(recipient);
+		const { available, publicKey, kid } = pushInfo(push);
 		const value: PreferenceValue = {};
 		for (const type of Object.keys(catalogue.types)) {
 			value[type] = {
@@ -66,11 +104,7 @@ export function createPreferences(options: {
 		return {
 			value,
 			showPreviews: stored?.showPreviews ?? false,
-			push: {
-				available: push.available,
-				publicKey: push.publicKey,
-				keyId: push.kid,
-			},
+			push: { available, publicKey, keyId: kid },
 		};
 	}
 
@@ -78,32 +112,7 @@ export function createPreferences(options: {
 		recipient: Recipient,
 		change: PreferencesUpdate,
 	): Promise<PreferencesView> {
-		const changes: {
-			type: string;
-			channel: ChannelId;
-			value: boolean | null;
-		}[] = [];
-		for (const [type, channels] of Object.entries(change.value ?? {})) {
-			const definition = catalogue.types[type];
-			if (!definition)
-				throw new NotifyError('unknown-type', `Unknown type "${type}"`);
-			for (const [channel, value] of Object.entries(channels)) {
-				if (!CHANNEL_IDS.includes(channel as ChannelId)) {
-					throw new NotifyError(
-						'unknown-channel',
-						`Unknown channel "${channel}"`,
-					);
-				}
-				if (value === undefined) continue;
-				if (definition.locked?.includes(channel as ChannelId)) {
-					throw new NotifyError(
-						'channel-locked',
-						`Channel "${channel}" is locked for type "${type}"`,
-					);
-				}
-				changes.push({ type, channel: channel as ChannelId, value });
-			}
-		}
+		const changes = planChanges(catalogue, change);
 		if (changes.length > 0) await store.setOverrides(recipient, changes);
 		if (change.showPreviews !== undefined) {
 			await store.setShowPreviews(recipient, change.showPreviews);

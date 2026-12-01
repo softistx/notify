@@ -1,6 +1,5 @@
 export type NotifyErrorCode =
 	| 'push-unavailable'
-	| 'notice-not-found'
 	| 'invalid-subscription'
 	| 'unknown-type'
 	| 'unknown-channel'

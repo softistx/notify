@@ -26,5 +26,32 @@ node_modules/@softistx/<pkg>/docs/README.md               every guide, and when 
 `references/packages.md` (generated) lists every package with its entry points,
 peers and the docs it ships.
 
-TODO: the choice table, the wiring and the traps are written in
-softistx/notify#8.
+## The core, `@softistx/notify`
+
+`createNotify({ catalogue, store, dispatcher, render, recipients, push?, mail?,
+baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
+
+- **Ports, not packages.** `store` is a `NoticeStore` (`@softistx/notify-mongo`,
+  or `createMemoryStore()` from `@softistx/notify/testing`); `push` is
+  `{ sender, keys }` where `sender` is `@softistx/push`'s
+  `createWebPushSender(...)` result as is and `keys` is a key-ring (`{ current:
+  { kid, publicKey } }`) or `null` while no VAPID key exists; `mail` is a
+  `@softistx/mail` `Mailer`. The core imports none of them.
+- **`keys.current` is read on every call.** Pass the ring itself, never a copy,
+  so a rotation is seen without a restart.
+- **`mail` needs `baseUrl`**, the app's https origin: a mail link is
+  `new URL(href, baseUrl)`. `render` returns an app path (`/inbox`) as `href`
+  on every channel; anything else is refused (`invalid-url`).
+- **Refuse bad endpoints.** Pass `checkEndpoint: (e) => checkEndpoint(e,
+  { allowedHosts })` with `@softistx/push`'s `checkEndpoint`.
+- **Preview rule.** A notice shows its content on push and mail only when the
+  user turned previews on and the type is not `sensitive`; otherwise `render`
+  gets `preview: false` and must word a generic notice.
+- **Queue workers call the seams.** `planDelivery(noticeId)` says what to send;
+  enqueue `deliverPush(noticeId, subscriptionId)` per subscription and
+  `deliverMail(noticeId)`. `deliver` runs the whole plan and re-sends a channel
+  that already went out when retried.
+- **A store passes `describeNoticeStore`** from `@softistx/notify/testing`
+  (with its `breakStore` option when the adapter can be broken).
+
+The notify-mongo and Redis parts are written in softistx/notify#8.

@@ -43,9 +43,27 @@ export async function topicOf(
 		.slice(0, 32);
 }
 
-/** An app path on the same origin: one leading slash, no scheme, no `//`, no backslash. */
+const PLACEHOLDER_ORIGIN = 'https://x.invalid';
+
+/**
+ * An app path on the same origin: one leading slash, not `//`, no backslash, no
+ * control character or whitespace (a browser strips tabs and newlines, so
+ * `/\t/evil.com` would become `//evil.com`), and a URL parser keeps it on the
+ * origin it is resolved against.
+ */
 export function isAppPath(url: string): boolean {
-	return url.startsWith('/') && !url.startsWith('//') && !url.includes('\\');
+	if (!url.startsWith('/') || url.startsWith('//')) return false;
+	for (const char of url) {
+		const code = char.codePointAt(0) ?? 0;
+		if (code <= 0x20 || code === 0x7f || char === '\\' || /\s/u.test(char)) {
+			return false;
+		}
+	}
+	try {
+		return new URL(url, PLACEHOLDER_ORIGIN).origin === PLACEHOLDER_ORIGIN;
+	} catch {
+		return false;
+	}
 }
 
 const size = (payload: PushPayload): number =>

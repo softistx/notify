@@ -2,7 +2,9 @@ export type { Catalogue, NoticeTypeDefinition } from './catalogue';
 export { defineNotices } from './catalogue';
 export type {
 	DeliveryOutcome,
+	DeliveryPlan,
 	DeliveryReport,
+	NotifyWarning,
 } from './deliver';
 export type { NotifyErrorCode } from './errors';
 export { NotifyError, StoreFailure } from './errors';
@@ -11,11 +13,14 @@ export { createNotify } from './notify';
 export type {
 	Contact,
 	Dispatcher,
+	EndpointCheck,
 	ListNoticesQuery,
 	Mailer,
 	NoticeStore,
+	PushKey,
 	PushOutcome,
 	PushSender,
+	PushSenderPort,
 	PushSendOptions,
 	PushTarget,
 	Recipients,

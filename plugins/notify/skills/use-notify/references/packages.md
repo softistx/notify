@@ -21,10 +21,13 @@ Notifications in one flow: a notice stored once, delivered per user preference b
 The MongoDB store for @softistx/notify
 
 - Entry points: `@softistx/notify-mongo`
-- Peers: `@softistx/notify` `^`, `typescript` `^6.0.3 || ^7.0.0`
+- Peers: `@softistx/mongo` `>=0.27.0 <1`, `@softistx/notify` `^`, `mongodb` `>=7.0.0 <8`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
 - Read first: `node_modules/@softistx/notify-mongo/README.md` (sections API and Traps)
 - Shipped docs:
-  - `node_modules/@softistx/notify-mongo/docs/README.md`: @softistx/notify-mongo — documentation
+  - `node_modules/@softistx/notify-mongo/docs/README.md`: @softistx/notify-mongo: documentation
+  - `node_modules/@softistx/notify-mongo/docs/guide/wiring.md`: Wiring the store
+  - `node_modules/@softistx/notify-mongo/docs/roadmap.md`: Roadmap
+  - `node_modules/@softistx/notify-mongo/docs/troubleshooting.md`: Troubleshooting
 
 ## @softistx/push
 

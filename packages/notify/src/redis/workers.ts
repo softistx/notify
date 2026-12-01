@@ -34,8 +34,8 @@ export interface NotifyWorkersOptions extends NotifyWorkerHooks {
 export interface NotifyWorkers {
 	/**
 	 * Stops taking jobs and waits for the running ones, up to `grace` (30 s by
-	 * default). A job still running then is aborted; its lease lapses and
-	 * another worker retakes it.
+	 * default). A job still running then is retaken by another worker
+	 * after its lease lapses.
 	 */
 	stop(options?: { grace?: Duration }): Promise<void>;
 	[Symbol.asyncDispose](): Promise<void>;

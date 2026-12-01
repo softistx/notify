@@ -1,21 +1,13 @@
-import { encryptPayload, MAX_PAYLOAD_BYTES } from './encrypt';
-import { checkEndpoint } from './endpoint';
 import {
 	assertVapidKeys,
 	normalizeVapidKeys,
 	WebPushConfigError,
 } from './keys';
-import type {
-	PushSubscriptionData,
-	SendOptions,
-	SendOutcome,
-	VapidConfig,
-	WebPushSender,
-} from './types';
-import { vapidAuthorization } from './vapid';
+import { prepare, type SendContext } from './prepare';
+import type { VapidKeyRing } from './ring';
+import type { SendOutcome, VapidConfig, WebPushSender } from './types';
 
-export interface WebPushSenderOptions {
-	vapid: VapidConfig;
+interface WebPushCommon {
 	/** Replace `fetch`, e.g. to route through an egress proxy. Redirects must not be followed. */
 	fetch?: typeof fetch;
 	/** Request timeout in milliseconds: a finite integer above 0. Default 10000. */
@@ -30,8 +22,16 @@ export interface WebPushSenderOptions {
 	now?: () => Date;
 }
 
-const URGENCIES = new Set(['very-low', 'low', 'normal', 'high']);
-const DEFAULT_TTL = 86_400;
+/**
+ * The signing identity: either one `vapid` pair, or a `keyRing` whose keys
+ * sign per `kid` (see `loadVapidKeyFile`). Exactly one of the two.
+ */
+export type WebPushSenderOptions = WebPushCommon &
+	(
+		| { vapid: VapidConfig; keyRing?: never }
+		| { keyRing: VapidKeyRing; vapid?: never }
+	);
+
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 /** Milliseconds from a `Retry-After` header, in seconds or as an HTTP date. */
@@ -45,24 +45,22 @@ export function parseRetryAfter(
 	return Number.isNaN(at) ? undefined : Math.max(0, at - now.getTime());
 }
 
-function optionProblem(options: SendOptions): string | undefined {
-	if (
-		options.ttl !== undefined &&
-		(!Number.isInteger(options.ttl) || options.ttl < 0)
-	)
-		return 'ttl must be a non-negative integer';
-	if (options.urgency !== undefined && !URGENCIES.has(options.urgency))
-		return 'urgency must be very-low, low, normal or high';
-	if (
-		options.topic !== undefined &&
-		!/^[A-Za-z0-9_-]{1,32}$/.test(options.topic)
-	)
-		return 'topic must be 1 to 32 base64url characters';
-	return undefined;
+/** Validate the identity once; a ring was validated when it was built. */
+async function identityOf(
+	options: WebPushSenderOptions,
+): Promise<SendContext['resolve']> {
+	const { vapid, keyRing } = options;
+	if (vapid && keyRing)
+		throw new WebPushConfigError(['pass vapid or keyRing, not both']);
+	if (keyRing) return (kid) => keyRing.get(kid ?? keyRing.current.kid);
+	if (!vapid) throw new WebPushConfigError(['pass vapid or keyRing']);
+	await assertVapidKeys(vapid);
+	const normalized = normalizeVapidKeys(vapid);
+	return () => normalized;
 }
 
 /**
- * A sender bound to one VAPID identity. Validates the keys once (throws
+ * A sender bound to one VAPID identity, or to a key ring. Validates the keys once (throws
  * `WebPushConfigError`), then every `send` resolves to a `SendOutcome`; it
  * never throws for a refusal or a network failure.
  */
@@ -74,13 +72,12 @@ export async function createWebPushSender(
 		throw new WebPushConfigError([
 			'timeoutMs must be a finite integer above 0',
 		]);
-	await assertVapidKeys(options.vapid);
-	const vapid = normalizeVapidKeys(options.vapid);
+	const resolve = await identityOf(options);
 	const doFetch = options.fetch ?? fetch;
 	const now = options.now ?? (() => new Date());
 
 	const ctx: SendContext = {
-		vapid,
+		resolve,
 		doFetch,
 		now,
 		timeoutMs,
@@ -93,63 +90,6 @@ export async function createWebPushSender(
 			return post(ctx, prepared.url, prepared.body, prepared.headers);
 		},
 	};
-}
-
-interface SendContext {
-	vapid: VapidConfig;
-	doFetch: typeof fetch;
-	now: () => Date;
-	timeoutMs: number;
-	allowedHosts: readonly string[] | undefined;
-}
-
-interface Prepared {
-	url: string;
-	body: Uint8Array;
-	headers: Record<string, string>;
-}
-
-const refuse = (
-	reason: Extract<SendOutcome, { kind: 'refused' }>['reason'],
-	detail: string,
-): SendOutcome => ({ kind: 'refused', reason, detail });
-
-/** Every local check, then the encrypted body and the headers; or a refusal. */
-async function prepare(
-	subscription: PushSubscriptionData,
-	payload: string | Uint8Array,
-	sendOptions: SendOptions,
-	ctx: SendContext,
-): Promise<Prepared | SendOutcome> {
-	const endpoint = checkEndpoint(subscription.endpoint, {
-		allowedHosts: ctx.allowedHosts,
-	});
-	if (!endpoint.ok) return refuse('invalid-endpoint', endpoint.reason);
-	const problem = optionProblem(sendOptions);
-	if (problem) return refuse('invalid-options', problem);
-	const bytes =
-		typeof payload === 'string' ? new TextEncoder().encode(payload) : payload;
-	if (bytes.length > MAX_PAYLOAD_BYTES)
-		return refuse(
-			'payload-too-large',
-			`payload is ${bytes.length} bytes, the limit is ${MAX_PAYLOAD_BYTES}`,
-		);
-	let body: Uint8Array;
-	try {
-		body = await encryptPayload(bytes, subscription.keys);
-	} catch (error) {
-		return refuse('invalid-subscription', (error as Error).message);
-	}
-	const url = endpoint.url.href;
-	const headers: Record<string, string> = {
-		authorization: await vapidAuthorization(ctx.vapid, url, ctx.now()),
-		'content-encoding': 'aes128gcm',
-		'content-type': 'application/octet-stream',
-		ttl: String(sendOptions.ttl ?? DEFAULT_TTL),
-	};
-	if (sendOptions.urgency) headers['urgency'] = sendOptions.urgency;
-	if (sendOptions.topic) headers['topic'] = sendOptions.topic;
-	return { url, body, headers };
 }
 
 /**

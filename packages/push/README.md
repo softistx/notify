@@ -111,6 +111,51 @@ console.log(fake.sent[0]?.payload); // 'hello'
 // const text = new TextDecoder().decode(await browser.decrypt(body));
 ```
 
+## Key file and rotation
+
+A key file holds the VAPID identity and its history, so a key can be replaced
+without killing the subscriptions made under the old one:
+
+```json
+{
+	"format": 1,
+	"subject": "mailto:ops@example.com",
+	"keys": [
+		{ "kid": "3f9c1a2b", "publicKey": "BN...", "privateKey": "...", "createdAt": "2026-12-01T00:00:00.000Z" },
+		{ "kid": "a81d44e0", "publicKey": "BM...", "privateKey": "...", "createdAt": "2026-06-01T00:00:00.000Z" }
+	]
+}
+```
+
+The first key is current; older keys stay so they can sign for the
+subscriptions made with them. Manage the file with the `push-keys` CLI (no
+private key on the command line or in its output):
+
+```sh
+push-keys generate --file /run/secrets/push-vapid.json --subject mailto:ops@example.com
+push-keys rotate   --file /run/secrets/push-vapid.json   # new current key first, old ones kept
+push-keys prune    --file /run/secrets/push-vapid.json --keep 3f9c1a2b   # drop the others
+push-keys public   --file /run/secrets/push-vapid.json   # current kid and public key
+```
+
+Load it and sign per subscription:
+
+```ts
+import { createWebPushSender, loadVapidKeyFile } from '@softistx/push';
+
+const keyRing = await loadVapidKeyFile('/run/secrets/push-vapid.json');
+if (!keyRing) throw new Error('push is not configured'); // absent file: null
+
+const push = await createWebPushSender({ keyRing });
+// Browsers subscribe with keyRing.current.publicKey; store keyRing.current.kid
+// with each subscription, then sign with it:
+declare const subscription: import('@softistx/push').PushSubscriptionData;
+await push.send(subscription, '{"title":"Hi"}', { kid: 'a81d44e0' });
+```
+
+`parseVapidKeyRing(jsonOrText)` builds the same ring from key file JSON that
+came from elsewhere (a secret manager).
+
 ## API
 
 ### `@softistx/push`
@@ -126,6 +171,16 @@ console.log(fake.sent[0]?.payload); // 'hello'
   - `fetch`: replace it to route through an egress proxy; it must not follow
     redirects.
   - `now`: the clock of the JWT expiry, for specs.
+- `loadVapidKeyFile(path)` resolves to a `VapidKeyRing` or `null` (absent
+  file); `parseVapidKeyRing(json)` (object or text).
+  `VapidKeyRing` is `{ subject, current: { kid, publicKey }, get(kid), kids }`;
+  `get` returns the signing `VapidConfig` or `null`. Both throw
+  `WebPushConfigError` listing every problem.
+- `createWebPushSender({ keyRing })` instead of `vapid` (exactly one);
+  `send(sub, payload, { kid? })` signs with that key, the current one when
+  omitted, and refuses an id the ring lacks as `unknown-key`. With a single
+  `vapid` pair the `kid` is ignored.
+- CLI `push-keys generate|rotate|prune|public` (the package's `bin`).
 - `generateVapidKeys()`, `checkVapidKeys(config)` (the problems, empty when
   usable), `assertVapidKeys(config)` (throws), `normalizeVapidKeys(config)`
   (unpadded base64url), `WebPushConfigError` (`problems`).
@@ -146,6 +201,30 @@ types `FakeWebPushSender`, `TestSubscription`, `RecordedSend`.
 
 ## Traps
 
+- **The key file must be mode 0600.** `loadVapidKeyFile` throws on any group or
+  other permission bit (not checked on Windows). `push-keys` writes it 0600
+  through a temp file and a rename.
+- **In a container the file's owner is the process's uid.** A secret mounted
+  as root with 0600 is unreadable by a non-root app (and 0644 is refused):
+  mount it with the app's uid (`uid`/`mode` on the secret) or copy it at start.
+- **Rotation flow.** `rotate` makes a new current key. Clients that fetch the
+  public key see a new one, re-subscribe and report the endpoint they replaced;
+  delete that old subscription. Old subscriptions keep working because each is
+  sent with its stored `kid`. Once no subscription uses an old `kid`, `prune`
+  it. Pruning a key still in use makes those sends `refused` / `unknown-key`.
+  `prune` refuses to drop the current key or an unknown id.
+- **Concurrent runs.** `push-keys` takes an exclusive `<file>.lock` for each
+  change; a second run is refused ("another push-keys is running"), never
+  merged. A crashed run can leave the lock: remove it once no run is active.
+- **Symlinks.** A key file that is a symlink is read through it, and `rotate`
+  and `prune` write beside the real file, so the link stays a link. The mode
+  checked is the target's.
+- **Only the mode bits are checked.** Any group or other bit is refused (0700
+  too), 0400 is accepted; the owner is not checked.
+- **`prune` is irreversible.** Back the file up first: a dropped private key
+  cannot be recovered, and its subscriptions can no longer be signed for.
+- **The `push-keys` bin needs Node or Bun** to run (`#!/usr/bin/env node`).
+- **`push-keys generate` never overwrites**; it refuses an existing file.
 - **A key pair change kills every subscription.** Subscriptions are bound to
   the public key they were made with; keep the pair stable.
 - **`checkEndpoint` judges the text of the URL.** It cannot see what a name

@@ -1,5 +1,5 @@
 import { fromBase64Url, toBase64Url } from './base64url';
-import { privateJwk, publicJwk } from './keys';
+import { normalizeVapidKeys, privateJwk, publicJwk } from './keys';
 import type { VapidConfig } from './types';
 
 const encoder = new TextEncoder();
@@ -43,8 +43,9 @@ export async function vapidAuthorization(
 	endpoint: string,
 	now?: Date,
 ): Promise<string> {
-	const jwt = await signVapidJwt(config, new URL(endpoint).origin, now);
-	return `vapid t=${jwt}, k=${config.publicKey}`;
+	const keys = normalizeVapidKeys(config);
+	const jwt = await signVapidJwt(keys, new URL(endpoint).origin, now);
+	return `vapid t=${jwt}, k=${keys.publicKey}`;
 }
 
 /**

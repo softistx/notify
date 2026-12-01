@@ -1,3 +1,13 @@
+export interface EndpointOptions {
+	/**
+	 * Host patterns the endpoint must match: an exact name
+	 * (`fcm.googleapis.com`) or a suffix wildcard (`*.push.services.mozilla.com`,
+	 * which matches any subdomain, never the bare suffix). Empty or absent
+	 * means any public-looking host.
+	 */
+	allowedHosts?: readonly string[] | undefined;
+}
+
 export type EndpointCheck =
 	| { ok: true; url: URL }
 	| { ok: false; reason: string };
@@ -28,7 +38,10 @@ const BLOCKED_SUFFIXES = [
  * It judges the text. It cannot see what the name resolves to: pair it with
  * an egress rule when the server can reach private networks.
  */
-export function checkEndpoint(endpoint: string): EndpointCheck {
+export function checkEndpoint(
+	endpoint: string,
+	options: EndpointOptions = {},
+): EndpointCheck {
 	if (
 		typeof endpoint !== 'string' ||
 		endpoint.length === 0 ||
@@ -56,6 +69,8 @@ export function checkEndpoint(endpoint: string): EndpointCheck {
 			reason: 'endpoint must name a host, not an IP address',
 		};
 	const labels = host.split('.');
+	if (labels.some((label) => label === ''))
+		return { ok: false, reason: 'endpoint host has an empty label' };
 	if (labels.length < 2)
 		return {
 			ok: false,
@@ -72,10 +87,24 @@ export function checkEndpoint(endpoint: string): EndpointCheck {
 	) {
 		return { ok: false, reason: 'endpoint host is local or internal' };
 	}
+	const allowed = options.allowedHosts;
+	if (allowed !== undefined && allowed.length > 0) {
+		if (!allowed.some((pattern) => hostMatches(host, pattern)))
+			return { ok: false, reason: 'endpoint host is not allowed' };
+	}
 	return { ok: true, url };
 }
 
+function hostMatches(host: string, pattern: string): boolean {
+	const wanted = pattern.toLowerCase().replace(/\.$/, '');
+	if (wanted.startsWith('*.')) return host.endsWith(wanted.slice(1));
+	return host === wanted;
+}
+
 /** Boolean form of `checkEndpoint`, for a subscribe mutation's validation. */
-export function isSafeEndpoint(endpoint: string): boolean {
-	return checkEndpoint(endpoint).ok;
+export function isSafeEndpoint(
+	endpoint: string,
+	options?: EndpointOptions,
+): boolean {
+	return checkEndpoint(endpoint, options).ok;
 }

@@ -6,7 +6,7 @@ Nothing in progress.
 
 ## Next
 
-- A small command to generate keys (`bunx`) when a consumer wants it outside code.
+- A key ring: a `0600` key file, rotation, and a `push-keys` command (slice S3 of `softistx/notify`).
 
 ## Later
 
@@ -23,5 +23,5 @@ Nothing in progress.
 
 ## Shipped
 
-- 0.1.0: VAPID, `aes128gcm` encryption, send with typed outcomes, endpoint
+- VAPID, `aes128gcm` encryption, send with typed outcomes, endpoint
   check, key tools and test helpers.

@@ -40,7 +40,7 @@ describe('createWebPushSender', () => {
 			() =>
 				new Response(null, {
 					status: 201,
-					headers: { Location: 'https://push.example.com/m/1' },
+					headers: { location: 'https://push.example.com/m/1' },
 				}),
 		);
 		const outcome = await sender.send(sub.subscription, '{"hello":"world"}', {
@@ -59,12 +59,12 @@ describe('createWebPushSender', () => {
 		expect(init.method).toBe('POST');
 		expect(init.redirect).toBe('manual');
 		expect(headers).toMatchObject({
-			'Content-Encoding': 'aes128gcm',
-			TTL: '60',
-			Urgency: 'high',
-			Topic: 'chat-1',
+			'content-encoding': 'aes128gcm',
+			ttl: '60',
+			urgency: 'high',
+			topic: 'chat-1',
 		});
-		const jwt = (headers['Authorization'] as string).match(
+		const jwt = (headers['authorization'] as string).match(
 			/t=(\S+),/,
 		)?.[1] as string;
 		expect((await verifyVapidJwt(jwt, keys.publicKey)).aud).toBe(
@@ -86,7 +86,7 @@ describe('createWebPushSender', () => {
 					string,
 					string
 				>
-			)['TTL'],
+			)['ttl'],
 		).toBe('0');
 	});
 
@@ -123,9 +123,9 @@ describe('createWebPushSender', () => {
 			string,
 			string
 		>;
-		expect(headers['TTL']).toBe('86400');
-		expect(headers['Urgency']).toBeUndefined();
-		expect(headers['Topic']).toBeUndefined();
+		expect(headers['ttl']).toBe('86400');
+		expect(headers['urgency']).toBeUndefined();
+		expect(headers['topic']).toBeUndefined();
 	});
 
 	test.each([404, 410])('%d means the subscription is gone', async (status) => {
@@ -167,7 +167,7 @@ describe('createWebPushSender', () => {
 			() =>
 				new Response(null, {
 					status: 302,
-					headers: { Location: 'https://169.254.169.254/' },
+					headers: { location: 'https://169.254.169.254/' },
 				}),
 		);
 		expect(await sender.send(sub.subscription, 'x')).toEqual({

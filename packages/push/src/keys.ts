@@ -32,7 +32,7 @@ export function privateJwk(privateKey: string, publicKey: string): JsonWebKey {
 	return {
 		kty: 'EC',
 		crv: 'P-256',
-		d: privateKey,
+		d: toBase64Url(fromBase64Url(privateKey)),
 		x: toBase64Url(point.slice(1, 33)),
 		y: toBase64Url(point.slice(33, 65)),
 		ext: true,
@@ -111,6 +111,19 @@ export async function checkVapidKeys(config: VapidConfig): Promise<string[]> {
 		);
 	}
 	return problems;
+}
+
+/**
+ * The same configuration with both keys as unpadded base64url, the form the
+ * `k=` parameter and the JWK need. A padded key passes `checkVapidKeys`; call
+ * this after it so the padding is never sent on. Throws on malformed keys.
+ */
+export function normalizeVapidKeys(config: VapidConfig): VapidConfig {
+	return {
+		...config,
+		publicKey: toBase64Url(fromBase64Url(config.publicKey)),
+		privateKey: toBase64Url(fromBase64Url(config.privateKey)),
+	};
 }
 
 /** `checkVapidKeys`, thrown as a `WebPushConfigError` when anything is wrong. */

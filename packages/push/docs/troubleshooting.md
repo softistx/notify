@@ -21,6 +21,17 @@ credentials, on a named host that is not `localhost`, `.local`, `.internal` or
 an IP address. Real push services (FCM, Mozilla, Apple, Windows) all pass.
 Refuse such a subscription when it is posted, with `checkEndpoint`.
 
+## `WebPushConfigError: ... timeoutMs must be a finite integer above 0`
+
+`timeoutMs` was `0`, negative, fractional, `NaN` or infinite. Omit it for the
+10 s default, or pass a positive integer of milliseconds.
+
+## `refused` / `invalid-endpoint` with `endpoint host is not allowed` or `has an empty label`
+
+The host is not in the `allowedHosts` you passed (exact name or `*.suffix`; the
+wildcard does not match the bare suffix), or the name has an empty label
+(`a..b.com`, `localhost..`). Subscriptions from real push services never do.
+
 ## `refused` / `invalid-subscription`
 
 `keys.p256dh` is not a 65-byte uncompressed point or `keys.auth` is not 16
@@ -64,6 +75,10 @@ refused as well: the sender never follows redirects.
 
 The VAPID key pair changed. Subscriptions are bound to the public key they were
 created with: keep the pair stable.
+
+## `retryable` with `status: 408`
+
+The push service timed out reading the request. Retry; it is not a refusal.
 
 ## `retryable` without a `status`
 

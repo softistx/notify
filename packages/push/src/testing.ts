@@ -1,11 +1,11 @@
-import { toBase64Url } from '../base64url';
-import { decryptPayload, encryptPayload } from '../encrypt';
+import { toBase64Url } from './base64url';
+import { decryptPayload, encryptPayload } from './encrypt';
 import type {
 	PushSubscriptionData,
 	SendOptions,
 	SendOutcome,
 	WebPushSender,
-} from '../types';
+} from './types';
 
 export { decryptPayload, encryptPayload };
 

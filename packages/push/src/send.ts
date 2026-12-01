@@ -1,6 +1,10 @@
 import { encryptPayload, MAX_PAYLOAD_BYTES } from './encrypt';
 import { checkEndpoint } from './endpoint';
-import { assertVapidKeys } from './keys';
+import {
+	assertVapidKeys,
+	normalizeVapidKeys,
+	WebPushConfigError,
+} from './keys';
 import type {
 	PushSubscriptionData,
 	SendOptions,
@@ -14,14 +18,21 @@ export interface WebPushSenderOptions {
 	vapid: VapidConfig;
 	/** Replace `fetch`, e.g. to route through an egress proxy. Redirects must not be followed. */
 	fetch?: typeof fetch;
-	/** Request timeout in milliseconds. Default 10000. */
+	/** Request timeout in milliseconds: a finite integer above 0. Default 10000. */
 	timeoutMs?: number;
+	/**
+	 * Restrict endpoints to these hosts (exact, or `*.suffix`), e.g.
+	 * `['fcm.googleapis.com', '*.push.services.mozilla.com', 'web.push.apple.com',
+	 * '*.notify.windows.com']`. Default: any public-looking host.
+	 */
+	allowedHosts?: readonly string[] | undefined;
 	/** Test hook: the clock the JWT expiry reads. */
 	now?: () => Date;
 }
 
 const URGENCIES = new Set(['very-low', 'low', 'normal', 'high']);
 const DEFAULT_TTL = 86_400;
+const DEFAULT_TIMEOUT_MS = 10_000;
 
 /** Milliseconds from a `Retry-After` header, in seconds or as an HTTP date. */
 export function parseRetryAfter(
@@ -58,9 +69,14 @@ function optionProblem(options: SendOptions): string | undefined {
 export async function createWebPushSender(
 	options: WebPushSenderOptions,
 ): Promise<WebPushSender> {
+	const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+	if (!Number.isInteger(timeoutMs) || timeoutMs <= 0)
+		throw new WebPushConfigError([
+			'timeoutMs must be a finite integer above 0',
+		]);
 	await assertVapidKeys(options.vapid);
+	const vapid = normalizeVapidKeys(options.vapid);
 	const doFetch = options.fetch ?? fetch;
-	const timeoutMs = options.timeoutMs ?? 10_000;
 	const now = options.now ?? (() => new Date());
 
 	return {
@@ -69,7 +85,9 @@ export async function createWebPushSender(
 			payload: string | Uint8Array,
 			sendOptions: SendOptions = {},
 		): Promise<SendOutcome> {
-			const endpoint = checkEndpoint(subscription.endpoint);
+			const endpoint = checkEndpoint(subscription.endpoint, {
+				allowedHosts: options.allowedHosts,
+			});
 			if (!endpoint.ok)
 				return {
 					kind: 'refused',
@@ -101,17 +119,17 @@ export async function createWebPushSender(
 				};
 			}
 			const headers: Record<string, string> = {
-				Authorization: await vapidAuthorization(
-					options.vapid,
+				authorization: await vapidAuthorization(
+					vapid,
 					endpoint.url.href,
 					now(),
 				),
-				'Content-Encoding': 'aes128gcm',
-				'Content-Type': 'application/octet-stream',
-				TTL: String(sendOptions.ttl ?? DEFAULT_TTL),
+				'content-encoding': 'aes128gcm',
+				'content-type': 'application/octet-stream',
+				ttl: String(sendOptions.ttl ?? DEFAULT_TTL),
 			};
-			if (sendOptions.urgency) headers['Urgency'] = sendOptions.urgency;
-			if (sendOptions.topic) headers['Topic'] = sendOptions.topic;
+			if (sendOptions.urgency) headers['urgency'] = sendOptions.urgency;
+			if (sendOptions.topic) headers['topic'] = sendOptions.topic;
 
 			let response: Response;
 			try {
@@ -146,7 +164,7 @@ export function outcomeOf(
 			: { kind: 'sent', status };
 	}
 	if (status === 404 || status === 410) return { kind: 'gone', status };
-	if (status === 429 || status >= 500) {
+	if (status === 408 || status === 429 || status >= 500) {
 		const retryAfterMs = parseRetryAfter(
 			response.headers.get('retry-after'),
 			now,

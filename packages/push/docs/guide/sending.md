@@ -6,7 +6,7 @@ A VAPID identity is a P-256 key pair plus a contact `subject`. Generate it once
 and keep it in the environment:
 
 ```ts
-import { generateVapidKeys } from '@softistx/web-push';
+import { generateVapidKeys } from '@softistx/push';
 console.log(await generateVapidKeys());
 ```
 
@@ -37,21 +37,47 @@ await fetch('/push/subscribe', { method: 'POST', body: JSON.stringify(subscripti
 On the server, validate before storing:
 
 ```ts
-// Schematic: `input` and `badRequest` are your own handler's.
-import { checkEndpoint } from '@softistx/web-push';
+import { checkEndpoint } from '@softistx/push';
+
+// `input` is the parsed request body of your subscribe handler.
+declare const input: { endpoint: string };
 
 const check = checkEndpoint(input.endpoint);
-if (!check.ok) return badRequest(check.reason);
+if (!check.ok) throw new Error(check.reason); // answer 400 with it
 ```
 
 The check judges the text of the URL (https, default port, no credentials, a
 named public host). It cannot know what a name resolves to. If the server can
 reach private networks, also block egress to them at the network level.
 
+When you know the services you accept, pass `allowedHosts` (to
+`checkEndpoint` and to `createWebPushSender`): exact hosts or `*.suffix`
+patterns, the wildcard never matching the bare suffix.
+
+```ts
+const allowedHosts = [
+	'fcm.googleapis.com',
+	'*.push.services.mozilla.com',
+	'web.push.apple.com',
+	'*.notify.windows.com',
+];
+```
+
 ## 3. Send
 
 ```ts
-// Schematic: `push` is the sender of section 1, `subscription` and `message` yours.
+import {
+	createWebPushSender,
+	generateVapidKeys,
+	type PushSubscriptionData,
+} from '@softistx/push';
+
+const push = await createWebPushSender({
+	vapid: { ...(await generateVapidKeys()), subject: 'mailto:ops@example.com' },
+});
+declare const subscription: PushSubscriptionData;
+const message = { title: 'New message', url: '/chat/7' };
+
 const outcome = await push.send(subscription, JSON.stringify(message), {
 	ttl: 3600,        // seconds the push service holds it; default 86400, 0 = now or never
 	urgency: 'high',  // 'very-low' | 'low' | 'normal' | 'high'
@@ -64,7 +90,9 @@ and tag). Larger messages are refused locally as `payload-too-large`: send an
 id and let the service worker fetch the rest.
 
 Options to `createWebPushSender`: `fetch` (route through an egress proxy; it
-must not follow redirects), `timeoutMs` (default 10000), `now` (a clock for the JWT expiry, for specs).
+must not follow redirects), `timeoutMs` (a finite integer above 0, default
+10000; anything else throws `WebPushConfigError`), `allowedHosts` (see section
+2), `now` (a clock for the JWT expiry, for specs).
 
 ## 4. Act on the outcome
 
@@ -72,8 +100,8 @@ must not follow redirects), `timeoutMs` (default 10000), `now` (a clock for the 
 | --- | --- |
 | `sent` | accepted (201 usually); `location` is the message URL when given |
 | `gone` | 404 or 410: the subscription no longer exists, delete it |
-| `retryable` | 429, 5xx, timeout or network failure; `retryAfterMs` when `Retry-After` was sent |
-| `refused` | final: 400, 401, 403, 413, other 4xx, a redirect, or a local refusal |
+| `retryable` | 408, 429, 5xx, timeout or network failure; `retryAfterMs` when `Retry-After` was sent |
+| `refused` | final: 400, 401, 403, 413, other 4xx (408 aside), a redirect, or a local refusal |
 
 `refused` carries a `reason`: `invalid-endpoint`, `invalid-subscription`,
 `invalid-options`, `payload-too-large` (all decided before any request) or
@@ -83,7 +111,16 @@ A retry loop keeps the caller's policy: respect `retryAfterMs`, cap the number
 of tries, and never retry `refused`.
 
 ```ts
-import type { PushSubscriptionData, SendOutcome } from '@softistx/web-push';
+import {
+	createWebPushSender,
+	generateVapidKeys,
+	type PushSubscriptionData,
+	type SendOutcome,
+} from '@softistx/push';
+
+const push = await createWebPushSender({
+	vapid: { ...(await generateVapidKeys()), subject: 'mailto:ops@example.com' },
+});
 
 async function deliver(sub: PushSubscriptionData, text: string): Promise<SendOutcome | undefined> {
 	for (let attempt = 0; attempt < 4; attempt++) {
@@ -102,7 +139,7 @@ async function deliver(sub: PushSubscriptionData, text: string): Promise<SendOut
 
 - `Authorization: vapid t=<ES256 JWT>, k=<public key>`; the JWT audience is the
   endpoint's origin, it lives 12 hours.
-- `Content-Encoding: aes128gcm`, one 4096-byte record, a fresh salt and a fresh
+- `Content-Encoding: aes128gcm`, one 4096-byte record (no padding), a fresh salt and a fresh
   sender key pair for every message.
 - `TTL`, and `Urgency` and `Topic` when set.
 
@@ -112,7 +149,7 @@ is the size limit; `parseRetryAfter` and `outcomeOf` are the response mapping.
 
 ## 6. Tests
 
-`@softistx/web-push/testing`:
+`@softistx/push/testing`:
 
 - `createFakeWebPushSender()` implements `WebPushSender`, records `sent`
   (subscription, payload, options), answers `{ kind: 'sent', status: 201 }`, or
@@ -122,10 +159,11 @@ is the size limit; `parseRetryAfter` and `outcomeOf` are the response mapping.
 - `decryptPayload`, `encryptPayload` and `encryptFor(testSubscription, payload)` are the raw pieces.
 
 ```ts
-// Schematic: `vapid` is a VapidConfig, `expect` your test runner's.
-import { createWebPushSender } from '@softistx/web-push';
-import { createTestSubscription } from '@softistx/web-push/testing';
+import { expect } from 'bun:test';
+import { createWebPushSender, generateVapidKeys } from '@softistx/push';
+import { createTestSubscription } from '@softistx/push/testing';
 
+const vapid = { ...(await generateVapidKeys()), subject: 'mailto:ops@example.com' };
 const browser = await createTestSubscription();
 let body!: Uint8Array;
 const push = await createWebPushSender({

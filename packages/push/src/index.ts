@@ -1,10 +1,16 @@
 export { fromBase64Url, toBase64Url } from './base64url';
 export { MAX_PAYLOAD_BYTES } from './encrypt';
-export { checkEndpoint, type EndpointCheck, isSafeEndpoint } from './endpoint';
+export {
+	checkEndpoint,
+	type EndpointCheck,
+	type EndpointOptions,
+	isSafeEndpoint,
+} from './endpoint';
 export {
 	assertVapidKeys,
 	checkVapidKeys,
 	generateVapidKeys,
+	normalizeVapidKeys,
 	WebPushConfigError,
 } from './keys';
 export {

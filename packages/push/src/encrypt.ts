@@ -174,7 +174,7 @@ export async function encryptPayload(
 
 /**
  * Decrypt an `aes128gcm` body with the subscription's private key. This is the
- * browser's half; it exists for specs, see `@softistx/web-push/testing`.
+ * browser's half; it exists for specs, see `@softistx/push/testing`.
  */
 export async function decryptPayload(
 	body: Uint8Array,

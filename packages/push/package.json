@@ -1,0 +1,55 @@
+{
+	"name": "@softistx/push",
+	"version": "0.0.0",
+	"private": true,
+	"description": "Web Push on WebCrypto: VAPID (RFC 8292) and aes128gcm payload encryption (RFC 8291), no runtime dependency",
+	"license": "MIT",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist",
+		"docs",
+		"README.md",
+		"package.json",
+		"LICENSE"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"keywords": [
+		"web-push",
+		"vapid",
+		"webcrypto",
+		"push",
+		"typescript"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/softistx/notify.git",
+		"directory": "packages/push"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org/",
+		"access": "public"
+	},
+	"scripts": {
+		"build": "bun run ../../build.ts",
+		"test": "bun test src --pass-with-no-tests",
+		"typecheck": "bun check",
+		"typecheck:tsc": "tsc --noEmit"
+	},
+	"nxgt": {
+		"entrypoints": [
+			"src/index.ts"
+		]
+	},
+	"peerDependencies": {
+		"typescript": "^6.0.3 || ^7.0.0"
+	}
+}

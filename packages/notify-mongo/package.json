@@ -1,6 +1,6 @@
 {
 	"name": "@softistx/notify-mongo",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"description": "The MongoDB store for @softistx/notify",
 	"license": "MIT",
 	"type": "module",

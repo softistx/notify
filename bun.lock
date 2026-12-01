@@ -15,7 +15,7 @@
     },
     "packages/notify": {
       "name": "@softistx/notify",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "devDependencies": {
         "@softistx/push": "workspace:^",
         "@softistx/redis": "0.24.1",
@@ -34,7 +34,7 @@
     },
     "packages/notify-mongo": {
       "name": "@softistx/notify-mongo",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "devDependencies": {
         "@softistx/mongo": "^0.31.0",
         "@softistx/notify": "workspace:^",
@@ -53,7 +53,7 @@
     },
     "packages/push": {
       "name": "@softistx/push",
-      "version": "0.0.0",
+      "version": "0.1.0",
       "bin": {
         "push-keys": "./dist/cli/main.js",
       },

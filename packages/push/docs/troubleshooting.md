@@ -83,7 +83,7 @@ The push service timed out reading the request. Retry; it is not a refusal.
 ## `retryable` without a `status`
 
 The request itself failed: DNS, connection reset or the timeout
-(`timeoutMs`, default 10 s). `error` holds the message.
+(`timeoutMs`, default 10 s). `error` holds the error's name (`TypeError`, `TimeoutError`), never its message.
 
 ## The browser shows nothing though `sent`
 

@@ -2,7 +2,7 @@
 
 ## Now
 
-Nothing in progress.
+- VAPID, `aes128gcm` encryption, send with typed outcomes, endpoint check, key tools and test helpers (in review, not released yet).
 
 ## Next
 
@@ -23,5 +23,4 @@ Nothing in progress.
 
 ## Shipped
 
-- VAPID, `aes128gcm` encryption, send with typed outcomes, endpoint
-  check, key tools and test helpers.
+Nothing yet: the first release comes with the rest of the family.

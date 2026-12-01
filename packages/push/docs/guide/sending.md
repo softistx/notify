@@ -26,6 +26,7 @@ that does not belong to the private key. Run the same check on its own with
 The browser needs the public key:
 
 ```ts
+declare const VAPID_PUBLIC_KEY: string; // from your server
 const registration = await navigator.serviceWorker.ready;
 const subscription = await registration.pushManager.subscribe({
 	userVisibleOnly: true,

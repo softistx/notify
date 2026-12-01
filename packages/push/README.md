@@ -155,6 +155,9 @@ types `FakeWebPushSender`, `TestSubscription`, `RecordedSend`.
   an identifier and let the service worker fetch the rest.
 - **A padded VAPID key is accepted and normalised**; the `k=` parameter always
   carries the unpadded form.
+- **A network failure carries only the error's name** (`TypeError`,
+  `TimeoutError`) in `retryable.error`: a custom `fetch` may put the endpoint
+  or a token in its message, so it is never copied.
 - **Retries are yours.** `retryable` carries `retryAfterMs` when the service
   sent `Retry-After`; cap the tries and never retry `refused`.
 - **`sent` is not "shown".** The service worker must handle `push` and call

@@ -60,7 +60,7 @@
 	},
 	"devDependencies": {
 		"@softistx/push": "workspace:^",
-		"@softistx/redis": "0.24.1",
+		"@softistx/redis": "0.24.2",
 		"redis-memory-server": ">=0.17.1 <0.18",
 		"zod": "^4.6.7"
 	},

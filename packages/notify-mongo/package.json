@@ -47,10 +47,10 @@
 		]
 	},
 	"devDependencies": {
-		"@softistx/mongo": "^0.31.1",
+		"@softistx/mongo": "^0.33.0",
 		"@softistx/notify": "workspace:^",
 		"@types/bun": "^1.4.5",
-		"mongodb": "^7.9.1",
+		"mongodb": "^7.10.0",
 		"mongodb-memory-server-core": "11.4.0",
 		"zod": "^4.6.7"
 	},

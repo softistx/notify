@@ -22,9 +22,9 @@
 		"plugins:index": "bun run scripts/plugin-index.ts"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.6.10",
+		"@biomejs/biome": "^2.6.11",
 		"@changesets/changelog-github": "^1.0.1",
-		"@changesets/cli": "^3.1.0",
+		"@changesets/cli": "^3.2.0",
 		"@changesets/parse": "^1.1.0",
 		"@types/bun": "^1.4.5",
 		"typescript": "~7.0.2"

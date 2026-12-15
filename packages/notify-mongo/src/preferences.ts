@@ -11,6 +11,7 @@ type PreferenceMethods = Pick<
 	| 'setShowPreviews'
 	| 'advanceSeenUpTo'
 	| 'setQuietHours'
+	| 'setMailDigest'
 >;
 
 export function preferenceMethods(
@@ -91,6 +92,26 @@ export function preferenceMethods(
 										start: quietHours.start,
 										end: quietHours.end,
 										timeZone: quietHours.timeZone,
+									},
+								},
+								$setOnInsert: onInsert,
+							},
+					{ upsert: true },
+				);
+			}),
+
+		setMailDigest: (recipient, mailDigest) =>
+			run('setMailDigest', async () => {
+				const { filter, onInsert } = target(recipient, { showPreviews: false });
+				await collection.updateOne(
+					filter,
+					mailDigest === null
+						? { $unset: { mailDigest: '' }, $setOnInsert: onInsert }
+						: {
+								$set: {
+									mailDigest: {
+										hour: mailDigest.hour,
+										timeZone: mailDigest.timeZone,
 									},
 								},
 								$setOnInsert: onInsert,

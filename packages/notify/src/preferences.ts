@@ -1,5 +1,6 @@
 import { BUILT_IN_DEFAULTS, type Catalogue } from './catalogue';
 import { askGate, type NotifyWarning } from './deliver/context';
+import { parseMailDigest } from './digest-time';
 import { NotifyError } from './errors';
 import type {
 	AllowChannel,
@@ -12,6 +13,7 @@ import { parseQuietHours } from './quiet-hours';
 import {
 	CHANNEL_IDS,
 	type ChannelId,
+	type MailDigest,
 	type QuietHours,
 	type Recipient,
 	type StoredPreferences,
@@ -40,6 +42,8 @@ export interface PreferencesView<T extends string = string> {
 	>;
 	/** The window in which pushes are held; `null` when the user has none. */
 	readonly quietHours: QuietHours | null;
+	/** The daily mail digest; `null` when mail goes out at once. */
+	readonly mailDigest: MailDigest | null;
 	readonly push: {
 		readonly available: boolean;
 		readonly publicKey: string | null;
@@ -55,6 +59,8 @@ export interface PreferencesUpdate<T extends string = string> {
 	readonly showPreviews?: boolean;
 	/** Sets the window in which pushes are held; `null` removes it. Left out: unchanged. */
 	readonly quietHours?: QuietHours | null;
+	/** Sets the daily mail digest; `null` sends mail at once again. Left out: unchanged. */
+	readonly mailDigest?: MailDigest | null;
 }
 
 /** Whether a channel is on for a type: locked, else the user's choice, else the default. */
@@ -163,6 +169,7 @@ export function createPreferences(options: {
 			disabledBy,
 			showPreviews: stored?.showPreviews ?? false,
 			quietHours: stored?.quietHours ?? null,
+			mailDigest: stored?.mailDigest ?? null,
 			push: { available, publicKey, kid },
 		};
 	}
@@ -176,12 +183,19 @@ export function createPreferences(options: {
 			change.quietHours === undefined || change.quietHours === null
 				? change.quietHours
 				: parseQuietHours(change.quietHours);
+		const mailDigest =
+			change.mailDigest === undefined || change.mailDigest === null
+				? change.mailDigest
+				: parseMailDigest(change.mailDigest);
 		if (changes.length > 0) await store.setOverrides(recipient, changes);
 		if (change.showPreviews !== undefined) {
 			await store.setShowPreviews(recipient, change.showPreviews);
 		}
 		if (quietHours !== undefined) {
 			await store.setQuietHours(recipient, quietHours);
+		}
+		if (mailDigest !== undefined) {
+			await store.setMailDigest(recipient, mailDigest);
 		}
 		return get(recipient);
 	}

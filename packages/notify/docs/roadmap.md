@@ -13,7 +13,6 @@ Nothing in progress.
 
 - An app-wide default for quiet hours, once a user can opt out of it.
 - Native push (FCM and APNs) behind the same port.
-- Daily digests.
 - Retries that honour `Retry-After` end to end.
 
 ## Not planned
@@ -22,6 +21,10 @@ Nothing in progress.
 - **A dependency on an identity provider.** A recipient is `(iss, sub)`.
 
 ## Shipped
+
+### Daily mail digest
+
+A recipient's `mailDigest` (`{ hour, timeZone }`, DST-safe) turns their mail into one mail a day listing the notices held since the last one; a type with `mail: { immediate: true }` is still mailed at once. In-app and push are unaffected. Redis sends it from one delayed job per recipient and day; the MongoDB store claims the notices atomically, so none is mailed twice.
 
 ### Channel gate
 

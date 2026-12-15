@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { ADA } from '../notify.fixtures';
 import type { PushOutcome } from '../ports';
+import { createRedisDispatcher } from './dispatcher';
 import { jobId } from './ids';
 import { makeQueued, until, useRedis } from './redis.fixtures';
 import type { NotifyJobOutcome } from './workers';
@@ -123,5 +124,30 @@ describe('startNotifyWorkers', () => {
 		expect(sentCount(q)).toBe(1);
 		const job = await redis.queues.deliver.get(`notice-${second?.id}`);
 		expect(job?.state).toBe('waiting');
+	});
+
+	test('a digest job calls deliverDigest and reports it on the digest queue', async () => {
+		const q = await makeQueued(redis.queues, { subscriptions: 0 });
+		const digests: string[] = [];
+		const outcomes: NotifyJobOutcome[] = [];
+		q.start(
+			{ onOutcome: (outcome) => outcomes.push(outcome) },
+			{
+				...q.notify,
+				deliverDigest: async (digest) => {
+					digests.push(digest.key);
+					return { status: 'sent' };
+				},
+			},
+		);
+		await createRedisDispatcher(redis.queues).enqueue({
+			noticeId: 'n1',
+			only: 'digest',
+			digest: { iss: 'i', sub: 's', key: 'digest-abc', at: Date.now() },
+		});
+		await until(() => outcomes.length === 1);
+		expect(digests).toEqual(['digest-abc']);
+		expect(outcomes[0]).toMatchObject({ queue: 'digest', noticeId: 'n1' });
+		await q.stopAll();
 	});
 });

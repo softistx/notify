@@ -61,6 +61,8 @@ describe('syncNoticeStore', () => {
 				'recipientNewestFirst',
 				'recipientHeld',
 				'recipientCarriedBy',
+				'recipientMailHeld',
+				'recipientMailedBy',
 			]),
 		);
 	});
@@ -118,6 +120,33 @@ describe('the store, beyond the port suite', () => {
 			expect(plan).toContain('recipientNewestFirst');
 			expect(plan).not.toContain('COLLSCAN');
 		}
+	});
+
+	it('reads a document written before the mail digest existed', async () => {
+		const store = createNoticeStore(db());
+		await db().collection('notifyNotices').deleteMany({});
+		await store.insertNotice(notice('old'));
+		const found = await store.getNotice('old');
+		expect(found?.mailHold).toBeUndefined();
+		expect(found?.mailedWith).toBeUndefined();
+		expect(
+			await store.claimMailDigest(ADA, {
+				leadKey: 'k',
+				before: new Date(T0.getTime() + 1000),
+			}),
+		).toBe(0);
+		await store.insertNotice({
+			...notice('held'),
+			mailHold: 'digest',
+			mailedWith: null,
+		});
+		expect(
+			await store.claimMailDigest(ADA, {
+				leadKey: 'k',
+				before: new Date(T0.getTime() + 1000),
+			}),
+		).toBe(1);
+		expect((await store.getNotice('held'))?.mailedWith).toBe('k');
 	});
 
 	it('pages the unread list across createdAt ties', async () => {

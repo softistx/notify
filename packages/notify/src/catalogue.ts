@@ -10,6 +10,13 @@ export interface NoticeTypeDefinition {
 	readonly defaults?: Partial<Record<ChannelId, boolean>>;
 	/** How this type's pushes are held; in-app and mail are never held. */
 	readonly push?: PushHoldOptions;
+	/** How this type's mail is delivered for a recipient who chose a daily digest. */
+	readonly mail?: MailOptions;
+}
+
+export interface MailOptions {
+	/** The type is mailed at once, never held for the recipient's daily digest. */
+	readonly immediate?: boolean;
 }
 
 export interface PushHoldOptions {

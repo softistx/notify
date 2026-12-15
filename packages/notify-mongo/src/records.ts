@@ -36,6 +36,10 @@ export function noticeDocument(
 		...(notice.pushedWith === undefined
 			? {}
 			: { pushedWith: notice.pushedWith }),
+		...(notice.mailHold === undefined ? {} : { mailHold: notice.mailHold }),
+		...(notice.mailedWith === undefined
+			? {}
+			: { mailedWith: notice.mailedWith }),
 		...where(partition),
 	};
 }
@@ -56,6 +60,8 @@ export function toNotice(
 		createdAt: document.createdAt,
 		...(document.pushHold == null ? {} : { pushHold: document.pushHold }),
 		...(document.pushedWith == null ? {} : { pushedWith: document.pushedWith }),
+		...(document.mailHold == null ? {} : { mailHold: document.mailHold }),
+		...(document.mailedWith == null ? {} : { mailedWith: document.mailedWith }),
 	};
 }
 
@@ -133,6 +139,14 @@ export function toPreferences(document: PreferenceDocument): StoredPreferences {
 						start: document.quietHours.start,
 						end: document.quietHours.end,
 						timeZone: document.quietHours.timeZone,
+					},
+				}
+			: {}),
+		...(document.mailDigest
+			? {
+					mailDigest: {
+						hour: document.mailDigest.hour,
+						timeZone: document.mailDigest.timeZone,
 					},
 				}
 			: {}),

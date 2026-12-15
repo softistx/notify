@@ -72,6 +72,15 @@ notice carries `only: 'mail'`: it plans the mail alone. At the release the job
 claims the recipient's held notices in the store and sends one push for them,
 see [Quiet hours and grouped pushes](preferences.md#quiet-hours-and-grouped-pushes).
 
+A recipient with a daily mail digest adds one more job to `notify-deliver` per
+digest time: `digest-<hash>`, payload `{ noticeId, only: 'digest', digest }`,
+delayed until the digest time. The hash covers the recipient, the local date
+and the digest time, so several notices of the day share one job and a changed
+digest time gets its own. The job claims the held notices and sends one mail
+(idempotency key = the job id), and its outcome reaches `onOutcome` with
+`queue: 'digest'`. See
+[Daily mail digest](preferences.md#daily-mail-digest).
+
 A job id that already exists keeps the first job, so adding a notice twice, or
 re-running the fan-out after a crash, never doubles a delivery. Finished jobs
 stay for a day or for the last 1,000,000 jobs of the queue, whichever trims

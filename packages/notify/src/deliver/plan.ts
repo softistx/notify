@@ -41,8 +41,10 @@ export async function planDelivery(
 			: true;
 	return {
 		push: held ? subscriptions.map((subscription) => subscription.id) : [],
+		// A notice whose mail waits for the daily digest is mailed by the digest.
 		mail: Boolean(
 			options.only !== 'push' &&
+				!notice.mailHold &&
 				mail &&
 				baseUrl &&
 				on('mail') &&

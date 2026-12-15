@@ -8,7 +8,15 @@ import { z } from 'zod';
 
 const noticeSchema = z.object({ noticeId: z.string().min(1) });
 const deliverSchema = noticeSchema.extend({
-	only: z.enum(['push', 'mail']).optional(),
+	only: z.enum(['push', 'mail', 'digest']).optional(),
+	digest: z
+		.object({
+			iss: z.string().min(1),
+			sub: z.string().min(1),
+			key: z.string().min(1),
+			at: z.number(),
+		})
+		.optional(),
 });
 const pushSchema = z.object({
 	noticeId: z.string().min(1),
@@ -35,7 +43,7 @@ export function defineNotifyQueues(options: NotifyQueueOptions = {}) {
 		keepCompleted: { age: '1d', count: 1_000_000 },
 	} as const;
 	return {
-		/** `notify-deliver`: one job per notice (two when its push is held: mail now, push later); plans the delivery and fans it out. */
+		/** `notify-deliver`: one job per notice (two when its push is held: mail now, push later), plus one per recipient and day for a daily mail digest (`digest-<hash>`); plans the delivery and fans it out, or sends the digest. */
 		deliver: defineQueue({
 			name: 'notify-deliver',
 			schema: deliverSchema,

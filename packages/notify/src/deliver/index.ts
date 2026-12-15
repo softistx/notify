@@ -1,10 +1,11 @@
-import type { DeliverJob } from '../types';
+import type { DeliverJob, DigestJob } from '../types';
 import {
 	type DeliveryContext,
 	type DeliveryOutcome,
 	type DeliveryReport,
 	skipped,
 } from './context';
+import { deliverDigest } from './digest';
 import { deliverMail } from './mail';
 import { planDelivery } from './plan';
 import { deliverPush } from './push';
@@ -30,6 +31,11 @@ async function deliver(
 	context: DeliveryContext,
 	job: DeliverJob,
 ): Promise<DeliveryReport> {
+	if (job.only === 'digest') {
+		if (!job.digest) return { noticeId: job.noticeId, push: [], mail: null };
+		const outcome = await deliverDigest(context, job.digest);
+		return { noticeId: job.noticeId, push: [], mail: outcome };
+	}
 	const plan = await planDelivery(context, job.noticeId, { only: job.only });
 	if (!plan) return { noticeId: job.noticeId, push: [], mail: null };
 	let retry: unknown;
@@ -65,6 +71,7 @@ export function createDelivery(context: DeliveryContext) {
 		deliverPush: (noticeId: string, subscriptionId: string) =>
 			deliverPush(context, noticeId, subscriptionId),
 		deliverMail: (noticeId: string) => deliverMail(context, noticeId),
+		deliverDigest: (digest: DigestJob) => deliverDigest(context, digest),
 	};
 }
 

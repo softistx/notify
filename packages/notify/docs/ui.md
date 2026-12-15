@@ -154,6 +154,7 @@ const types = Object.entries(CATALOGUE).map(([id, definition]) => ({
 
 - The channel ids are the core's (`inApp`, `push`, `mail`); the GraphQL enum
   (`IN_APP`, `PUSH`, `MAIL`) is mapped at the edge, in both directions.
+- A recipient's daily mail digest is `mailDigest { hour timeZone }` in the GraphQL page: a time picker and a zone, with a switch for "one mail a day" that sends `null` when off. The digest does not change the in-app list or the push.
 - A channel the organisation switched off (`view.disabledBy[type]?.[channel]`, `disabledChannels` in the GraphQL page) should be greyed out; keep showing the user's own `value`, which applies again when the channel is re-enabled. See the [channel gate](guide/preferences.md#channel-gate-an-organisation-level-switch).
 - `locked` in the grid is a `Record<channelId, reason>`: the switch shows its
   value, read-only, and one alert explains it. The core's `locked` is an array

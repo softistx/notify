@@ -19,7 +19,7 @@ export function createInlineDispatcher(
 ): Dispatcher & {
 	/** Set it to the service's `deliver`. */
 	handler: ((job: DeliverJob) => Promise<unknown>) | undefined;
-	/** Every job enqueued, in order, held ones included. */
+	/** Every job enqueued, in order, held ones included; a digest job whose key was already enqueued is dropped, as a queue does. */
 	readonly jobs: DeliverJob[];
 	/** The jobs still waiting for their `notBefore`. */
 	readonly pending: DeliverJob[];
@@ -29,6 +29,8 @@ export function createInlineDispatcher(
 	const clock = options.clock ?? (() => new Date());
 	const jobs: DeliverJob[] = [];
 	const pending: DeliverJob[] = [];
+	// A queue keeps the first job of an id: a digest enqueued again is not run again.
+	const digests = new Set<string>();
 	const isDue = (job: DeliverJob) =>
 		job.notBefore === undefined || job.notBefore <= clock().getTime();
 	const dispatcher = {
@@ -36,6 +38,10 @@ export function createInlineDispatcher(
 		jobs,
 		pending,
 		async enqueue(job: DeliverJob) {
+			if (job.digest) {
+				if (digests.has(job.digest.key)) return;
+				digests.add(job.digest.key);
+			}
 			jobs.push(job);
 			if (!isDue(job)) {
 				pending.push(job);

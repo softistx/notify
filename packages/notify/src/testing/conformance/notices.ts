@@ -131,6 +131,47 @@ export const describeNoticeListing: Suite = (get) => {
 			).toBe(0);
 		});
 
+		test('claims the digest-held mails once, read or not, before the digest time', async () => {
+			const store = get();
+			const held = () => notice(ADA, { mailHold: 'digest', mailedWith: null });
+			const a = held();
+			const b = held();
+			const read = held();
+			const later = notice(ADA, {
+				mailHold: 'digest',
+				mailedWith: null,
+				createdAt: at(5000),
+			});
+			const plain = notice(ADA);
+			const other = notice(BOB, { mailHold: 'digest', mailedWith: null });
+			for (const n of [a, b, read, later, plain, other]) {
+				await store.insertNotice(n);
+			}
+			await store.markRead(ADA, [read.id], at(900));
+			const before = at(1000);
+			expect(await store.claimMailDigest(ADA, { leadKey: 'k1', before })).toBe(
+				3,
+			);
+			expect(await store.claimMailDigest(ADA, { leadKey: 'k2', before })).toBe(
+				0,
+			);
+			expect((await store.listMailedWith(ADA, 'k1')).map((n) => n.id)).toEqual([
+				a.id,
+				b.id,
+				read.id,
+			]);
+			expect(await store.listMailedWith(ADA, 'k2')).toEqual([]);
+			expect(await store.listMailedWith(BOB, 'k1')).toEqual([]);
+			expect(
+				await store.claimMailDigest(ADA, { leadKey: 'k3', before: at(9000) }),
+			).toBe(1);
+			expect((await store.getNotice(later.id))?.mailedWith).toBe('k3');
+			expect((await store.getNotice(plain.id))?.mailedWith ?? null).toBeNull();
+			expect(
+				await store.claimMailDigest(BOB, { leadKey: 'k1', before: at(9000) }),
+			).toBe(1);
+		});
+
 		test('a cursor that matches no notice returns no rows', async () => {
 			await get().insertNotice(notice(ADA));
 			expect(

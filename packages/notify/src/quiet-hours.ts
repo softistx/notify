@@ -4,7 +4,11 @@ import type { QuietHours } from './types';
 const CLOCK = /^([01]\d|2[0-3]):([0-5]\d)$/;
 const DAY = 1440;
 
-const minutesOf = (time: string): number => {
+export const isClock = (time: unknown): time is string =>
+	typeof time === 'string' && CLOCK.test(time);
+
+/** The minute of the day a valid `HH:MM` stands for. */
+export const minutesOf = (time: string): number => {
 	const match = CLOCK.exec(time);
 	return Number(match?.[1]) * 60 + Number(match?.[2]);
 };
@@ -55,7 +59,7 @@ function formatter(timeZone: string): Intl.DateTimeFormat | null {
 }
 
 /** The wall-clock minute of the day and the seconds into it; `null` for an unknown zone. */
-function zoneParts(
+export function zoneParts(
 	timeZone: string,
 	at: Date = new Date(0),
 ): { minute: number; second: number } | null {

@@ -14,6 +14,8 @@ type NoticeMethods = Pick<
 	| 'markRead'
 	| 'claimHeldPush'
 	| 'listPushedWith'
+	| 'claimMailDigest'
+	| 'listMailedWith'
 >;
 
 /**
@@ -128,6 +130,38 @@ export function noticeMethods(
 						iss: recipient.iss,
 						sub: recipient.sub,
 						pushedWith: leadId,
+						...where(partition),
+					})
+					.sort({ createdAt: 1, seq: 1 })
+					.toArray();
+				return rows.map((row) => toNotice(partition, row));
+			}),
+
+		claimMailDigest: (recipient, { leadKey, before }) =>
+			run('claimMailDigest', async () => {
+				// One conditional write: a notice is mailed by one digest only, read
+				// or not; one created at or after the digest time waits for the next.
+				const outcome = await collection.updateMany(
+					{
+						iss: recipient.iss,
+						sub: recipient.sub,
+						mailHold: 'digest',
+						mailedWith: null,
+						createdAt: { $lt: before },
+						...where(partition),
+					},
+					{ $set: { mailedWith: leadKey } },
+				);
+				return outcome.modifiedCount;
+			}),
+
+		listMailedWith: (recipient, leadKey) =>
+			run('listMailedWith', async () => {
+				const rows = await collection
+					.find({
+						iss: recipient.iss,
+						sub: recipient.sub,
+						mailedWith: leadKey,
 						...where(partition),
 					})
 					.sort({ createdAt: 1, seq: 1 })

@@ -1,6 +1,7 @@
 import type {
 	ChannelId,
 	DeliverJob,
+	MailDigest,
 	Notice,
 	PushHold,
 	PushSubscriptionRecord,
@@ -75,6 +76,24 @@ export interface NoticeStore {
 	listPushedWith(
 		recipient: Recipient,
 		leadId: string,
+	): Promise<readonly Notice[]>;
+	/** `null` clears the recipient's daily mail digest. */
+	setMailDigest(recipient: Recipient, value: MailDigest | null): Promise<void>;
+	/**
+	 * Claims the recipient's digest-held mails for `leadKey`, atomically: every
+	 * notice with `mailHold = 'digest'`, created before `before`, not yet claimed
+	 * (read or not) gets `mailedWith = leadKey`. A notice is claimed by one
+	 * digest only, whatever the number of concurrent callers. Returns how many
+	 * were claimed.
+	 */
+	claimMailDigest(
+		recipient: Recipient,
+		query: { readonly leadKey: string; readonly before: Date },
+	): Promise<number>;
+	/** The notices claimed for `leadKey`, oldest first. */
+	listMailedWith(
+		recipient: Recipient,
+		leadKey: string,
 	): Promise<readonly Notice[]>;
 	/** Moves `seenUpTo` forward only; an older date changes nothing. */
 	advanceSeenUpTo(recipient: Recipient, upTo: Date): Promise<void>;
@@ -209,6 +228,15 @@ export interface RenderContext {
 	 * line for the group ("3 new notices").
 	 */
 	readonly count?: number;
+	/**
+	 * `digest` when the mail is the recipient's daily digest: `notice` is the
+	 * latest of `notices`, `count` is how many the day held, and the app words
+	 * the subject and the lead line of the whole mail. Absent or `notice`: one
+	 * notice.
+	 */
+	readonly kind?: 'notice' | 'digest';
+	/** The notices of a digest, oldest first (the newest 50 at most). Absent for `kind: 'notice'`. */
+	readonly notices?: readonly Notice[];
 }
 
 export interface Rendering {

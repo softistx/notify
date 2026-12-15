@@ -44,4 +44,26 @@ describe('createRedisDispatcher', () => {
 		const waiting = await redis.queues.deliver.list('waiting');
 		expect(waiting.map((job) => job.id)).toEqual(['notice-n1']);
 	});
+
+	test('a digest job is delayed, carries its payload and has the digest key as id', async () => {
+		const dispatcher = createRedisDispatcher(redis.queues);
+		const at = Date.now() + 3_600_000;
+		const digest = { iss: 'i', sub: 's', key: 'digest-abc', at };
+		const job = { noticeId: 'n1', only: 'digest', notBefore: at };
+		await dispatcher.enqueue({ ...job, only: 'digest', digest });
+		await dispatcher.enqueue({
+			...job,
+			noticeId: 'n2',
+			only: 'digest',
+			digest,
+		});
+		const held = await redis.queues.deliver.get('digest-abc');
+		expect(held?.state).toBe('delayed');
+		expect(held?.data).toMatchObject({
+			noticeId: 'n1',
+			only: 'digest',
+			digest: { iss: 'i', sub: 's', key: 'digest-abc' },
+		});
+		expect(await redis.queues.deliver.list('delayed')).toHaveLength(1);
+	});
 });

@@ -67,6 +67,20 @@ export const describePreferences: Suite = (get) => {
 			expect((await store.getPreferences(ADA))?.quietHours ?? null).toBeNull();
 		});
 
+		test('a mail digest is stored, read back and cleared', async () => {
+			const store = get();
+			const digest = { hour: '08:30', timeZone: 'America/Toronto' };
+			expect((await store.getPreferences(ADA))?.mailDigest ?? null).toBeNull();
+			await store.setMailDigest(ADA, digest);
+			expect((await store.getPreferences(ADA))?.mailDigest).toEqual(digest);
+			expect((await store.getPreferences(BOB))?.mailDigest ?? null).toBeNull();
+			await store.setShowPreviews(ADA, true);
+			await store.setQuietHours(ADA, null);
+			expect((await store.getPreferences(ADA))?.mailDigest).toEqual(digest);
+			await store.setMailDigest(ADA, null);
+			expect((await store.getPreferences(ADA))?.mailDigest ?? null).toBeNull();
+		});
+
 		test('only previews set: no overrides, nothing seen', async () => {
 			await get().setShowPreviews(ADA, true);
 			expect(await get().getPreferences(ADA)).toEqual({

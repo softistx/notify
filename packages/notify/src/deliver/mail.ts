@@ -7,13 +7,7 @@ import {
 	renderFor,
 	skipped,
 } from './context';
-
-const escapeHtml = (text: string): string =>
-	text
-		.replaceAll('&', '&amp;')
-		.replaceAll('<', '&lt;')
-		.replaceAll('>', '&gt;')
-		.replaceAll('"', '&quot;');
+import { escapeHtml } from './escape';
 
 /**
  * Mails the notice to the verified address. The link is the rendered `href`
@@ -29,6 +23,7 @@ export async function deliverMail(
 	const loaded = await load(context, noticeId);
 	if (!loaded) return skipped('notice-not-found');
 	const { notice, contact, preview, on } = loaded;
+	if (notice.mailHold) return skipped('digest-held');
 	if (!contact?.canReceive) return skipped('recipient-unreachable');
 	if (!on('mail')) return skipped('channel-off');
 	if (!(await isAllowed(context, notice, 'mail'))) {

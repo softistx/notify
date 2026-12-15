@@ -1,4 +1,5 @@
 import type { Catalogue } from './catalogue';
+import { digestKey, nextDigest } from './digest-time';
 import { NotifyError } from './errors';
 import { planHold } from './hold';
 import { MAX_PAGE } from './list';
@@ -12,10 +13,13 @@ export function createNotices(options: {
 	store: NoticeStore;
 	dispatcher: Dispatcher;
 	push?: PushOptions | undefined;
+	/** Whether the service can mail at all (a mailer and a base URL). */
+	mail?: boolean;
 	clock: () => Date;
 	newId: () => string;
 }) {
 	const { catalogue, store, dispatcher, push, clock, newId } = options;
+	const canMail = options.mail ?? false;
 
 	return {
 		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. */
@@ -30,13 +34,22 @@ export function createNotices(options: {
 			const on = (channel: 'inApp' | 'push' | 'mail') =>
 				isChannelOn(catalogue, stored, input.type, channel);
 			if (!on('inApp') && !on('push') && !on('mail')) return null;
+			const definition = catalogue.types[input.type] ?? {};
 			const held =
 				on('push') && pushInfo(push).available
 					? planHold({
 							now: clock(),
 							stored,
-							definition: catalogue.types[input.type] ?? {},
+							definition,
 						})
+					: null;
+			// A digest recipient's mail waits for the digest, unless the type is urgent.
+			const digest =
+				canMail &&
+				on('mail') &&
+				stored?.mailDigest &&
+				!definition.mail?.immediate
+					? stored.mailDigest
 					: null;
 			const notice: Notice = {
 				id: newId(),
@@ -50,12 +63,13 @@ export function createNotices(options: {
 				createdAt: clock(),
 				pushHold: held?.hold ?? null,
 				pushedWith: null,
+				...(digest && { mailHold: 'digest' as const, mailedWith: null }),
 			};
 			await store.insertNotice(notice);
 			if (held) {
 				// Mail and in-app are never held: the notice's own job carries mail
 				// now, and a second job carries the push when the hold ends.
-				if (on('mail')) {
+				if (on('mail') && !digest) {
 					await dispatcher.enqueue({ noticeId: notice.id, only: 'mail' });
 				}
 				await dispatcher.enqueue({
@@ -65,6 +79,22 @@ export function createNotices(options: {
 				});
 			} else {
 				await dispatcher.enqueue({ noticeId: notice.id });
+			}
+			if (digest) {
+				// One job per recipient, day and digest time: the id is idempotent, so
+				// the notices of a day schedule the same digest.
+				const next = nextDigest(notice.createdAt, digest);
+				await dispatcher.enqueue({
+					noticeId: notice.id,
+					only: 'digest',
+					notBefore: next.at,
+					digest: {
+						iss: recipient.iss,
+						sub: recipient.sub,
+						key: await digestKey(recipient, next.date, digest),
+						at: next.at,
+					},
+				});
 			}
 			return notice;
 		},

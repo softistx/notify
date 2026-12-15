@@ -244,6 +244,9 @@ export interface ChannelGateInput {
  * for push and mail, never for in-app: the notice stays stored and visible.
  * `false` skips the channel for that notice. A throw or rejection fails closed
  * (the channel is skipped) and is reported as a `channel-gate-failed` warning.
+ * It may be asked more than once per notice and channel (plan, then the delivery
+ * step), and once per type when a held push carries several notices, so decide
+ * from the recipient and the type and cache any I/O.
  */
 export type AllowChannel = (
 	input: ChannelGateInput,

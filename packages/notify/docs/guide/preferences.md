@@ -124,6 +124,51 @@ The inline test dispatcher honours `notBefore`, see the
 
 An app-wide default window is not offered: a user could not opt out of it.
 
+## Channel gate: an organisation-level switch
+
+An app can switch push and mail off for a type without touching the user's own
+choice, for example an organisation that turns a type off for everyone. Give
+`createNotify` an `allowChannel` port:
+
+```ts
+const notify = createNotify({
+	// ...
+	allowChannel: async ({ recipient, type, channel, notice }) =>
+		(await policyFor(recipient)).allows(type, channel), // true: let it out
+});
+```
+
+- It is asked **at delivery time** (in `planDelivery`, and again in
+  `deliverPush` and `deliverMail`, so a job planned before the switch still
+  stops), for `push` and `mail` only. **In-app is never gated**: the notice is
+  stored and visible in the centre.
+- `false` skips the channel for that notice (`channel-gated` as the skip reason
+  of `deliverPush` and `deliverMail`, an empty `push` list and `mail: false` in
+  the plan). A held push (quiet hours, grouping) that is gated is not pushed,
+  and a gated notice swept up by another notice's held push is left out of it
+  and of its count.
+- The gate comes after the user's own choice and the contact: it is asked only
+  for a channel that would otherwise go out. It overrides a type's `locked`
+  channel too: the organisation outranks the catalogue.
+- **A gate that throws or rejects fails closed.** The channel is skipped and
+  `onWarning` gets `{ code: 'channel-gate-failed', noticeId, channel, error }`.
+  Keep the gate fast: it runs once per notice and channel, and once per held
+  type.
+- The same port answers the preferences read, with `notice: null` (there is no
+  notice yet; answer from the recipient and the type). `preferences.get`
+  returns `disabledBy`, only the gated entries:
+
+```ts
+const view = await notify.preferences.get(user);
+// view.disabledBy -> { invoice: { push: 'organisation', mail: 'organisation' } }
+// view.value.invoice.push -> the user's own choice, still stored
+```
+
+  Grey the control out when `view.disabledBy[type]?.[channel]` is set.
+  `preferences.update` still stores the user's choice for a gated channel, and
+  it applies again when the gate lets the channel through. Without the port,
+  `disabledBy` is `{}` and nothing changes.
+
 ## The in-app choice is fixed at record time
 
 A notice recorded while `inApp` was off never appears in the centre, even if it

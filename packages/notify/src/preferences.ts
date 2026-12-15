@@ -1,6 +1,12 @@
 import { BUILT_IN_DEFAULTS, type Catalogue } from './catalogue';
+import { askGate, type NotifyWarning } from './deliver/context';
 import { NotifyError } from './errors';
-import type { NoticeStore, PushOptions } from './ports';
+import type {
+	AllowChannel,
+	GatedChannel,
+	NoticeStore,
+	PushOptions,
+} from './ports';
 import { pushInfo } from './push-state';
 import { parseQuietHours } from './quiet-hours';
 import {
@@ -16,10 +22,22 @@ export type PreferenceValue<T extends string = string> = Record<
 	Record<ChannelId, boolean>
 >;
 
+/** Who switched a channel off: the app's gate, in practice the organisation. */
+export type DisabledBy = 'organisation';
+
 export interface PreferencesView<T extends string = string> {
 	/** The effective choice for every type and channel: a locked channel is `true`. */
 	readonly value: PreferenceValue<T>;
 	readonly showPreviews: boolean;
+	/**
+	 * The channels the app's gate (`allowChannel`) switches off, per type:
+	 * only gated entries are present, `{}` without a gate. The user's own
+	 * choice stays in `value` (and in the store), so a UI can grey the control
+	 * and the choice applies again when the gate lets the channel through.
+	 */
+	readonly disabledBy: Partial<
+		Record<T, Partial<Record<GatedChannel, DisabledBy>>>
+	>;
 	/** The window in which pushes are held; `null` when the user has none. */
 	readonly quietHours: QuietHours | null;
 	readonly push: {
@@ -104,8 +122,10 @@ export function createPreferences(options: {
 	catalogue: Catalogue;
 	store: NoticeStore;
 	push: PushOptions | undefined;
+	allowChannel?: AllowChannel | undefined;
+	onWarning?: ((warning: NotifyWarning) => void) | undefined;
 }) {
-	const { catalogue, store, push } = options;
+	const { catalogue, store, push, allowChannel, onWarning } = options;
 	async function get(recipient: Recipient): Promise<PreferencesView> {
 		const stored = await store.getPreferences(recipient);
 		const { available, publicKey, kid } = pushInfo(push);
@@ -117,8 +137,30 @@ export function createPreferences(options: {
 				mail: isChannelOn(catalogue, stored, type, 'mail'),
 			};
 		}
+		const disabledBy: Record<
+			string,
+			Partial<Record<GatedChannel, DisabledBy>>
+		> = {};
+		if (allowChannel) {
+			const asks = Object.keys(catalogue.types).flatMap((type) =>
+				(['push', 'mail'] as const).map(async (channel) => {
+					const allowed = await askGate(allowChannel, onWarning, {
+						recipient,
+						type,
+						channel,
+						notice: null,
+					});
+					if (allowed) return;
+					const entry = disabledBy[type] ?? {};
+					entry[channel] = 'organisation';
+					disabledBy[type] = entry;
+				}),
+			);
+			await Promise.all(asks);
+		}
 		return {
 			value,
+			disabledBy,
 			showPreviews: stored?.showPreviews ?? false,
 			quietHours: stored?.quietHours ?? null,
 			push: { available, publicKey, kid },

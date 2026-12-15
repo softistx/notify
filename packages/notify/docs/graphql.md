@@ -78,9 +78,16 @@ input QuietHoursInput {
   timeZone: String!
 }
 
+type DisabledChannel {
+  type: String!
+  channel: NotificationChannel!
+}
+
 type NotificationPreferences {
   preferences: [NotificationPreference!]!
   showPreviews: Boolean!
+  "Channels the organisation switched off (view.disabledBy); grey them out"
+  disabledChannels: [DisabledChannel!]!
   "null: no quiet hours"
   quietHours: QuietHours
   push: PushAvailability!
@@ -229,6 +236,12 @@ function preferencesPayload(view: Awaited<ReturnType<Notify['preferences']['get'
 				type,
 				channel: FROM_CHANNEL[channel],
 				enabled,
+			})),
+		),
+		disabledChannels: Object.entries(view.disabledBy).flatMap(([type, channels]) =>
+			(Object.keys(channels ?? {}) as ChannelId[]).map((channel) => ({
+				type,
+				channel: FROM_CHANNEL[channel],
 			})),
 		),
 		showPreviews: view.showPreviews,

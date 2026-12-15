@@ -12,6 +12,7 @@ import type { Notice, PushSubscriptionRecord } from '../types';
 import {
 	type DeliveryContext,
 	type DeliveryOutcome,
+	isAllowed,
 	load,
 	renderFor,
 	skipped,
@@ -78,9 +79,27 @@ async function settle(
 	}
 }
 
+/** The notices the gate lets out on push; one question per type. */
+async function onlyAllowed(
+	context: DeliveryContext,
+	notices: readonly Notice[],
+): Promise<readonly Notice[]> {
+	const answers = new Map<string, Promise<boolean>>();
+	const kept: Notice[] = [];
+	for (const candidate of notices) {
+		let answer = answers.get(candidate.type);
+		if (!answer) {
+			answer = isAllowed(context, candidate, 'push');
+			answers.set(candidate.type, answer);
+		}
+		if (await answer) kept.push(candidate);
+	}
+	return kept;
+}
+
 /**
  * Pushes the notice to one subscription. Skips (with a reason) what cannot go:
- * no keys, an unreachable recipient, the channel off, a subscription that is
+ * no keys, an unreachable recipient, the channel off or gated by the app, a subscription that is
  * gone or not the recipient's. An expired subscription is deleted (`gone`). A retryable failure throws `delivery-retryable`.
  */
 export async function deliverPush(
@@ -95,6 +114,9 @@ export async function deliverPush(
 	const { notice, recipient, contact, preview, on } = loaded;
 	if (!contact?.canReceive) return skipped('recipient-unreachable');
 	if (!on('push')) return skipped('channel-off');
+	if (!(await isAllowed(context, notice, 'push'))) {
+		return skipped('channel-gated');
+	}
 	const subscription = await store.getSubscription(subscriptionId);
 	if (
 		!subscription ||
@@ -121,7 +143,12 @@ export async function deliverPush(
 	let shown: { notice: Notice; preview: boolean } = { notice, preview };
 	let count: number | undefined;
 	if (notice.pushHold) {
-		const carried = await store.listPushedWith(recipient, notice.id);
+		// A notice the gate refuses is never carried: another lead may have
+		// swept it up, and the gate speaks for its type.
+		const carried = await onlyAllowed(
+			context,
+			await store.listPushedWith(recipient, notice.id),
+		);
 		const latest = carried.at(-1);
 		if (!latest) return skipped('nothing-to-push');
 		if (carried.length > 1) {

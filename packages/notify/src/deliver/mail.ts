@@ -2,6 +2,7 @@ import { isAppPath } from '../preview';
 import {
 	type DeliveryContext,
 	type DeliveryOutcome,
+	isAllowed,
 	load,
 	renderFor,
 	skipped,
@@ -30,6 +31,9 @@ export async function deliverMail(
 	const { notice, contact, preview, on } = loaded;
 	if (!contact?.canReceive) return skipped('recipient-unreachable');
 	if (!on('mail')) return skipped('channel-off');
+	if (!(await isAllowed(context, notice, 'mail'))) {
+		return skipped('channel-gated');
+	}
 	if (!contact.email) return skipped('no-verified-email');
 	const view = await renderFor(context, notice, contact, 'mail', preview);
 	if (!isAppPath(view.href))

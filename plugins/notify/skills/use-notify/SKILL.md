@@ -60,6 +60,11 @@ baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
 - **Preview rule.** A notice shows its content on push and mail only when the
   user turned previews on and the type is not `sensitive`; otherwise `render`
   gets `preview: false` and must word a generic notice.
+- **An organisation-level switch is `allowChannel`.** An optional port asked at
+  delivery time for push and mail, never in-app; `false` skips the channel,
+  a throw fails closed (`channel-gate-failed` warning). `preferences.get`
+  reports `disabledBy` so a UI greys the channel out; the user's own choice is
+  kept. Never rewrite stored preferences to emulate it.
 - **Queue workers call the seams.** `planDelivery(noticeId)` says what to send;
   enqueue `deliverPush(noticeId, subscriptionId)` per subscription and
   `deliverMail(noticeId)`. `deliver` runs the whole plan and re-sends a channel

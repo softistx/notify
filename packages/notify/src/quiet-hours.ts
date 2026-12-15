@@ -94,12 +94,25 @@ export function quietEnd(at: Date, quiet: QuietHours): number | null {
 		remaining * 60_000 -
 		here.second * 1000 -
 		(at.getTime() % 1000);
+	let latest = candidate;
+	let matched = false;
 	for (let attempt = 0; attempt < 3; attempt += 1) {
 		const shown = zoneParts(quiet.timeZone, new Date(candidate));
 		if (!shown) break;
 		const signed = ((((end - shown.minute + 720) % DAY) + DAY) % DAY) - 720;
-		if (signed === 0) break;
+		if (signed === 0) {
+			matched = true;
+			break;
+		}
 		candidate += signed * 60_000;
+		latest = Math.max(latest, candidate);
 	}
+	// The end does not exist on that night (a gap): the first instant after
+	// the gap, never an earlier one.
+	if (!matched) return latest;
+	// A repeated hour (clocks going back): the quiet window lasts to its last pass.
+	const again = candidate + 3_600_000;
+	const repeated = zoneParts(quiet.timeZone, new Date(again));
+	if (repeated && repeated.minute === end) return again;
 	return candidate;
 }

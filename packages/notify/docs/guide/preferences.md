@@ -105,6 +105,8 @@ When a held push is released:
   a replaced tag, so a device shows one entry;
 - a notice read in the app before the release is dropped, and nothing is sent
   when all of them were read;
+- a notice read in the app after the release has claimed it, within seconds,
+  is still pushed, so every device and every retry sees the same group;
 - the notices are marked as carried in the store, atomically, so one is never
   pushed twice by two releases.
 

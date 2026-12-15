@@ -42,6 +42,25 @@ describe('quietEnd', () => {
 	});
 });
 
+describe('quietEnd across a DST transition', () => {
+	test('an end inside the spring gap is released after the gap', () => {
+		const zone = { start: '22:00', end: '02:30', timeZone: 'America/Toronto' };
+		// 2027-03-14 02:00 EST jumps to 03:00 EDT; 02:30 does not exist.
+		const end = quietEnd(new Date('2027-03-14T04:00:00Z'), zone);
+		expect(end).not.toBeNull();
+		expect(end as number).toBeGreaterThanOrEqual(
+			Date.parse('2027-03-14T07:00:00Z'),
+		);
+	});
+
+	test('an end inside the repeated hour is released at its last pass', () => {
+		const zone = { start: '22:00', end: '01:30', timeZone: 'America/Toronto' };
+		// 2027-11-07 01:30 happens twice: 05:30Z (EDT) and 06:30Z (EST).
+		const end = quietEnd(new Date('2027-11-07T03:00:00Z'), zone);
+		expect(end).toBe(Date.parse('2027-11-07T06:30:00Z'));
+	});
+});
+
 describe('parseQuietHours', () => {
 	test('returns a copy of a valid window', () => {
 		const copy = parseQuietHours(night);

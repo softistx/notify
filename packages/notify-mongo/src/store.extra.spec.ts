@@ -56,7 +56,13 @@ describe('syncNoticeStore', () => {
 		const names = (await db().collection('notifyNotices').indexes()).map(
 			(index) => index.name,
 		);
-		expect(names).toEqual(expect.arrayContaining(['recipientNewestFirst']));
+		expect(names).toEqual(
+			expect.arrayContaining([
+				'recipientNewestFirst',
+				'recipientHeld',
+				'recipientCarriedBy',
+			]),
+		);
 	});
 });
 

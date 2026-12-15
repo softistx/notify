@@ -54,6 +54,19 @@ export const describePreferences: Suite = (get) => {
 			});
 		});
 
+		test('quiet hours are stored, read back and cleared', async () => {
+			const store = get();
+			const quiet = { start: '22:00', end: '07:00', timeZone: 'UTC' };
+			expect((await store.getPreferences(ADA))?.quietHours ?? null).toBeNull();
+			await store.setQuietHours(ADA, quiet);
+			expect((await store.getPreferences(ADA))?.quietHours).toEqual(quiet);
+			expect((await store.getPreferences(BOB))?.quietHours ?? null).toBeNull();
+			await store.setShowPreviews(ADA, true);
+			expect((await store.getPreferences(ADA))?.quietHours).toEqual(quiet);
+			await store.setQuietHours(ADA, null);
+			expect((await store.getPreferences(ADA))?.quietHours ?? null).toBeNull();
+		});
+
 		test('only previews set: no overrides, nothing seen', async () => {
 			await get().setShowPreviews(ADA, true);
 			expect(await get().getPreferences(ADA)).toEqual({

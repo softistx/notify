@@ -8,7 +8,7 @@ import {
 	topicOf,
 } from '../preview';
 import { pushInfo } from '../push-state';
-import type { PushSubscriptionRecord } from '../types';
+import type { Notice, PushSubscriptionRecord } from '../types';
 import {
 	type DeliveryContext,
 	type DeliveryOutcome,
@@ -116,14 +116,42 @@ export async function deliverPush(
 		});
 		return { status: 'gone' };
 	}
-	const view = await renderFor(context, notice, contact, 'push', preview);
+	// A held push stands for the notices it claimed: one is its normal push, several
+	// are one generic push that carries no content.
+	let shown: { notice: Notice; preview: boolean } = { notice, preview };
+	let count: number | undefined;
+	if (notice.pushHold) {
+		const carried = await store.listPushedWith(recipient, notice.id);
+		const latest = carried.at(-1);
+		if (!latest) return skipped('nothing-to-push');
+		if (carried.length > 1) {
+			shown = { notice: latest, preview: false };
+			count = carried.length;
+		} else if (latest.id !== notice.id) {
+			const other = await load(context, latest.id);
+			if (!other) return skipped('notice-not-found');
+			shown = { notice: other.notice, preview: other.preview };
+		}
+	}
+	const view = await renderFor(
+		context,
+		shown.notice,
+		contact,
+		'push',
+		shown.preview,
+		count,
+	);
 	if (!isAppPath(view.href))
 		return { status: 'refused', reason: 'invalid-url' };
+	const identity =
+		count === undefined
+			? shown.notice
+			: { id: notice.id, type: 'group', ref: null };
 	const payload = encodePayload({
 		title: view.title,
 		...(view.body ? { body: view.body } : {}),
 		url: view.href,
-		tag: tagOf(notice),
+		tag: tagOf(identity),
 	});
 	if (payload === null)
 		return { status: 'refused', reason: 'payload-too-large' };
@@ -136,7 +164,7 @@ export async function deliverPush(
 		payload,
 		{
 			ttl: PUSH_TTL_SECONDS,
-			topic: await topicOf(notice),
+			topic: await topicOf(identity),
 			...(subscription.kid ? { kid: subscription.kid } : {}),
 		},
 	);

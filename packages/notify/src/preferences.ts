@@ -2,9 +2,11 @@ import { BUILT_IN_DEFAULTS, type Catalogue } from './catalogue';
 import { NotifyError } from './errors';
 import type { NoticeStore, PushOptions } from './ports';
 import { pushInfo } from './push-state';
+import { parseQuietHours } from './quiet-hours';
 import {
 	CHANNEL_IDS,
 	type ChannelId,
+	type QuietHours,
 	type Recipient,
 	type StoredPreferences,
 } from './types';
@@ -18,6 +20,8 @@ export interface PreferencesView<T extends string = string> {
 	/** The effective choice for every type and channel: a locked channel is `true`. */
 	readonly value: PreferenceValue<T>;
 	readonly showPreviews: boolean;
+	/** The window in which pushes are held; `null` when the user has none. */
+	readonly quietHours: QuietHours | null;
 	readonly push: {
 		readonly available: boolean;
 		readonly publicKey: string | null;
@@ -31,6 +35,8 @@ export interface PreferencesUpdate<T extends string = string> {
 		Partial<Record<T, Readonly<Partial<Record<ChannelId, boolean | null>>>>>
 	>;
 	readonly showPreviews?: boolean;
+	/** Sets the window in which pushes are held; `null` removes it. Left out: unchanged. */
+	readonly quietHours?: QuietHours | null;
 }
 
 /** Whether a channel is on for a type: locked, else the user's choice, else the default. */
@@ -114,6 +120,7 @@ export function createPreferences(options: {
 		return {
 			value,
 			showPreviews: stored?.showPreviews ?? false,
+			quietHours: stored?.quietHours ?? null,
 			push: { available, publicKey, kid },
 		};
 	}
@@ -123,9 +130,16 @@ export function createPreferences(options: {
 		change: PreferencesUpdate,
 	): Promise<PreferencesView> {
 		const changes = planChanges(catalogue, change);
+		const quietHours =
+			change.quietHours === undefined || change.quietHours === null
+				? change.quietHours
+				: parseQuietHours(change.quietHours);
 		if (changes.length > 0) await store.setOverrides(recipient, changes);
 		if (change.showPreviews !== undefined) {
 			await store.setShowPreviews(recipient, change.showPreviews);
+		}
+		if (quietHours !== undefined) {
+			await store.setQuietHours(recipient, quietHours);
 		}
 		return get(recipient);
 	}

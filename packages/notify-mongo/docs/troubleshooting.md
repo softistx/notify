@@ -12,6 +12,13 @@ Any driver error: a lost connection, a server selection timeout, a failed write.
 
 The collection's `$jsonSchema` validator refused a document, which means the adapter and the deployed validator disagree (an old `syncNoticeStore` run). Run `syncNoticeStore(db)` again after upgrading the package.
 
+## A held push is released late, or the claim is slow
+
+A held push (quiet hours, a grouping window) claims the recipient's notices
+through the `recipientHeld` and `recipientCarriedBy` indexes, added with push
+holding. A deployment that did not run `syncNoticeStore(db)` again lacks them
+and the claim scans the collection. Run it at the deploy.
+
 ## Lists are slow, or `listNotices` scans the collection
 
 The indexes are missing: `syncNoticeStore` was never run on this database (or, with a partition, on the partitioned layout). Run it at deploy time; it reports what it created.

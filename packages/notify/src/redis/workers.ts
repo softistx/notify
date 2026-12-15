@@ -67,7 +67,9 @@ export function startNotifyWorkers(
 		queues.deliver.work(
 			async ({ data }) => {
 				const { noticeId } = data;
-				const plan = await retrying(() => notify.planDelivery(noticeId));
+				const plan = await retrying(() =>
+					notify.planDelivery(noticeId, { only: data.only }),
+				);
 				if (!plan) return;
 				if (plan.push.length > 0) {
 					await queues.push.addMany(

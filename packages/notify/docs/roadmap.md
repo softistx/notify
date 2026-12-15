@@ -11,6 +11,7 @@ Nothing in progress.
 
 ## Later
 
+- An app-wide default for quiet hours, once a user can opt out of it.
 - Native push (FCM and APNs) behind the same port.
 - Daily digests.
 - Retries that honour `Retry-After` end to end.
@@ -21,6 +22,10 @@ Nothing in progress.
 - **A dependency on an identity provider.** A recipient is `(iss, sub)`.
 
 ## Shipped
+
+### Quiet hours and push grouping
+
+A recipient's quiet hours (`preferences.update(..., { quietHours })`, windows across midnight, DST-safe) and a per-type grouping window (`push.groupWithinMs`) hold a push and send it once, grouped when several are still unread. In-app and mail are never held. Redis releases it with a delayed job; the MongoDB store keeps the claim atomically.
 
 ### 0.1.0
 

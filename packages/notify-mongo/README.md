@@ -41,7 +41,7 @@ The store passes `describeNoticeStore` from `@softistx/notify/testing`, against 
 | Collection | Holds |
 | --- | --- |
 | `notifyNotices` | One document per notice. `_id` is the notice id. |
-| `notifyPreferences` | One document per recipient, `_id` its key: only the overrides, `showPreviews` and `seenUpTo`. Defaults are never stored. |
+| `notifyPreferences` | One document per recipient, `_id` its key: only the overrides, `showPreviews`, `seenUpTo` and `quietHours`. Defaults are never stored. |
 | `notifyPushSubscriptions` | One document per device. `_id` is the **endpoint**, `id` the port's id. |
 
 ### Indexes

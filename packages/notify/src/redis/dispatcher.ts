@@ -9,7 +9,9 @@ export interface RedisDispatcherOptions {
 
 /**
  * Hands a notice to the `notify-deliver` queue as job `notice-<id>`: adding the
- * same notice again keeps the first job, so an enqueue is idempotent.
+ * same notice again keeps the first job, so an enqueue is idempotent. A push-only
+ * job (`only: 'push'`) is `hold-<id>`, and one with `notBefore` is a delayed job
+ * that runs at that time.
  */
 export function createRedisDispatcher(
 	queues: Pick<NotifyQueues, 'deliver'>,
@@ -18,9 +20,16 @@ export function createRedisDispatcher(
 	return {
 		async enqueue(job) {
 			await queues.deliver.add(
-				{ noticeId: job.noticeId },
 				{
-					id: await jobId('notice', job.noticeId),
+					noticeId: job.noticeId,
+					...(job.only !== undefined && { only: job.only }),
+				},
+				{
+					id: await jobId(
+						job.only === 'push' ? 'hold' : 'notice',
+						job.noticeId,
+					),
+					...(job.notBefore !== undefined && { at: new Date(job.notBefore) }),
 					...(options.priority !== undefined && {
 						priority: options.priority,
 					}),

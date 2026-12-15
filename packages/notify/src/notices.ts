@@ -1,18 +1,21 @@
 import type { Catalogue } from './catalogue';
 import { NotifyError } from './errors';
+import { planHold } from './hold';
 import { MAX_PAGE } from './list';
-import type { Dispatcher, NoticeStore } from './ports';
+import type { Dispatcher, NoticeStore, PushOptions } from './ports';
 import { isChannelOn } from './preferences';
+import { pushInfo } from './push-state';
 import type { Notice, NoticeInput, Recipient } from './types';
 
 export function createNotices(options: {
 	catalogue: Catalogue;
 	store: NoticeStore;
 	dispatcher: Dispatcher;
+	push?: PushOptions | undefined;
 	clock: () => Date;
 	newId: () => string;
 }) {
-	const { catalogue, store, dispatcher, clock, newId } = options;
+	const { catalogue, store, dispatcher, push, clock, newId } = options;
 
 	return {
 		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. */
@@ -27,6 +30,14 @@ export function createNotices(options: {
 			const on = (channel: 'inApp' | 'push' | 'mail') =>
 				isChannelOn(catalogue, stored, input.type, channel);
 			if (!on('inApp') && !on('push') && !on('mail')) return null;
+			const held =
+				on('push') && pushInfo(push).available
+					? planHold({
+							now: clock(),
+							stored,
+							definition: catalogue.types[input.type] ?? {},
+						})
+					: null;
 			const notice: Notice = {
 				id: newId(),
 				iss: recipient.iss,
@@ -37,9 +48,24 @@ export function createNotices(options: {
 				inApp: on('inApp'),
 				readAt: null,
 				createdAt: clock(),
+				pushHold: held?.hold ?? null,
+				pushedWith: null,
 			};
 			await store.insertNotice(notice);
-			await dispatcher.enqueue({ noticeId: notice.id });
+			if (held) {
+				// Mail and in-app are never held: the notice's own job carries mail
+				// now, and a second job carries the push when the hold ends.
+				if (on('mail')) {
+					await dispatcher.enqueue({ noticeId: notice.id, only: 'mail' });
+				}
+				await dispatcher.enqueue({
+					noticeId: notice.id,
+					only: 'push',
+					notBefore: held.notBefore,
+				});
+			} else {
+				await dispatcher.enqueue({ noticeId: notice.id });
+			}
 			return notice;
 		},
 

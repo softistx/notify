@@ -3,6 +3,7 @@ import type {
 	ChannelId,
 	Notice,
 	PushSubscriptionRecord,
+	QuietHours,
 	Recipient,
 	StoredPreferences,
 } from '../types';
@@ -14,6 +15,7 @@ interface MutablePreferences {
 	overrides: Record<string, Partial<Record<ChannelId, boolean>>>;
 	showPreviews: boolean;
 	seenUpTo: Date | null;
+	quietHours: QuietHours | null;
 }
 
 const owns = (
@@ -23,7 +25,13 @@ const owns = (
 
 type NoticeMethods = Pick<
 	NoticeStore,
-	'insertNotice' | 'getNotice' | 'listNotices' | 'countUnread' | 'markRead'
+	| 'insertNotice'
+	| 'getNotice'
+	| 'listNotices'
+	| 'countUnread'
+	| 'markRead'
+	| 'claimHeldPush'
+	| 'listPushedWith'
 >;
 
 function noticeMethods(notices: Notice[]): NoticeMethods {
@@ -79,12 +87,48 @@ function noticeMethods(notices: Notice[]): NoticeMethods {
 			});
 			return changed;
 		},
+		async claimHeldPush(recipient, { hold, type, leadId }) {
+			// One synchronous pass: a notice is claimed by one lead only.
+			let claimed = 0;
+			notices.forEach((notice, index) => {
+				if (
+					!owns(recipient, notice) ||
+					notice.pushHold !== hold ||
+					(type !== undefined && notice.type !== type) ||
+					notice.readAt !== null ||
+					(notice.pushedWith ?? null) !== null
+				) {
+					return;
+				}
+				notices[index] = { ...notice, pushedWith: leadId };
+				claimed += 1;
+			});
+			return claimed;
+		},
+		async listPushedWith(recipient, leadId) {
+			return notices
+				.map((notice, index) => ({ notice, index }))
+				.filter(
+					({ notice }) =>
+						owns(recipient, notice) && notice.pushedWith === leadId,
+				)
+				.sort(
+					(a, b) =>
+						a.notice.createdAt.getTime() - b.notice.createdAt.getTime() ||
+						a.index - b.index,
+				)
+				.map(({ notice }) => notice);
+		},
 	};
 }
 
 type PreferenceMethods = Pick<
 	NoticeStore,
-	'getPreferences' | 'setOverrides' | 'setShowPreviews' | 'advanceSeenUpTo'
+	| 'getPreferences'
+	| 'setOverrides'
+	| 'setShowPreviews'
+	| 'setQuietHours'
+	| 'advanceSeenUpTo'
 >;
 
 function preferenceMethods(
@@ -94,7 +138,12 @@ function preferenceMethods(
 		const key = keyOf(recipient);
 		let value = preferences.get(key);
 		if (!value) {
-			value = { overrides: {}, showPreviews: false, seenUpTo: null };
+			value = {
+				overrides: {},
+				showPreviews: false,
+				seenUpTo: null,
+				quietHours: null,
+			};
 			preferences.set(key, value);
 		}
 		return value;
@@ -107,6 +156,9 @@ function preferenceMethods(
 				overrides: structuredClone(value.overrides),
 				showPreviews: value.showPreviews,
 				seenUpTo: value.seenUpTo,
+				...(value.quietHours === null
+					? {}
+					: { quietHours: { ...value.quietHours } }),
 			};
 			return copy;
 		},
@@ -121,6 +173,9 @@ function preferenceMethods(
 		},
 		async setShowPreviews(recipient, value) {
 			prefsOf(recipient).showPreviews = value;
+		},
+		async setQuietHours(recipient, value) {
+			prefsOf(recipient).quietHours = value === null ? null : { ...value };
 		},
 		async advanceSeenUpTo(recipient, upTo) {
 			const prefs = prefsOf(recipient);

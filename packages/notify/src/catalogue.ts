@@ -8,7 +8,22 @@ export interface NoticeTypeDefinition {
 	readonly locked?: readonly ChannelId[];
 	/** Per-channel defaults that replace the built-in ones. */
 	readonly defaults?: Partial<Record<ChannelId, boolean>>;
+	/** How this type's pushes are held; in-app and mail are never held. */
+	readonly push?: PushHoldOptions;
 }
+
+export interface PushHoldOptions {
+	/**
+	 * Notices of this type to one recipient that arrive within this many
+	 * milliseconds of the first become one grouped push. At most 24 hours.
+	 */
+	readonly groupWithinMs?: number;
+	/** The type is pushed at once even inside the recipient's quiet hours. */
+	readonly ignoreQuietHours?: boolean;
+}
+
+/** The longest grouping window: 24 hours. */
+export const MAX_GROUP_WINDOW_MS = 86_400_000;
 
 export interface Catalogue<T extends string = string> {
 	readonly types: Readonly<Record<T, NoticeTypeDefinition>>;
@@ -28,6 +43,15 @@ export function defineNotices<const T extends string>(definition: {
 	for (const [id, type] of Object.entries<NoticeTypeDefinition>(
 		definition.types,
 	)) {
+		const window = type.push?.groupWithinMs;
+		if (
+			window !== undefined &&
+			(!Number.isInteger(window) || window < 1 || window > MAX_GROUP_WINDOW_MS)
+		) {
+			throw new TypeError(
+				`Notice type "${id}" needs push.groupWithinMs to be a whole number of milliseconds from 1 to ${MAX_GROUP_WINDOW_MS}`,
+			);
+		}
 		for (const channel of type.locked ?? []) {
 			if (!CHANNEL_IDS.includes(channel)) {
 				throw new TypeError(

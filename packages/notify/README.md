@@ -76,11 +76,11 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 | `notices.list(recipient, { first?, after?, unread? })` | `{ items, pageInfo, unreadCount, seenUpTo }`, newest first, rendered for the in-app centre. |
 | `markRead(recipient, ids \| 'all')` | Returns how many changed. At most 100 ids (more is `invalid-argument`); `'all'` has no limit. |
 | `markSeen(recipient, upTo)` | Moves `seenUpTo` forward only; reads nothing. A future date counts as now; an invalid `Date` is `invalid-argument`. |
-| `preferences.get(recipient)` | `{ value, showPreviews, push: { available, publicKey, kid } }`; `value[type][channel]` is the effective choice. |
-| `preferences.update(recipient, { value?, showPreviews? })` | `null` clears a choice. |
+| `preferences.get(recipient)` | `{ value, showPreviews, quietHours, push: { available, publicKey, kid } }`; `value[type][channel]` is the effective choice. |
+| `preferences.update(recipient, { value?, showPreviews?, quietHours? })` | `null` clears a choice. `quietHours` is `{ start: 'HH:MM', end: 'HH:MM', timeZone }` or `null` (see [Quiet hours and grouped pushes](docs/guide/preferences.md#quiet-hours-and-grouped-pushes)); a bad window is `invalid-argument`. |
 | `subscribePush(recipient, json)` | Stores a device from `PushSubscription.toJSON()`. Returns `{ id, endpoint }`, never the keys. Refused as `invalid-subscription`: an endpoint over 2048 characters, a `p256dh` that is not a 65-byte uncompressed P-256 point, an `auth` that is not 16 bytes (both base64url). The `userAgent` is cut to 512 characters. |
 | `unsubscribePush(recipient, endpoint)` | `true` when one was removed. |
-| `planDelivery(noticeId)` | `{ push: subscriptionId[], mail: boolean }`, or `null` when the notice is gone or the recipient cannot be reached. What a queue worker fans out. |
+| `planDelivery(noticeId, { only? })` | `{ push: subscriptionId[], mail: boolean }`, or `null` when the notice is gone or the recipient cannot be reached. What a queue worker fans out. |
 | `deliver({ noticeId })` | Runs the plan, then each delivery. Returns a `DeliveryReport`. |
 | `deliverPush(noticeId, subscriptionId)` / `deliverMail(noticeId)` | One delivery each: the seam a queue worker calls. |
 

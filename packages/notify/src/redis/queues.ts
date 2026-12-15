@@ -6,7 +6,10 @@ import {
 } from '@softistx/redis';
 import { z } from 'zod';
 
-const deliverSchema = z.object({ noticeId: z.string().min(1) });
+const noticeSchema = z.object({ noticeId: z.string().min(1) });
+const deliverSchema = noticeSchema.extend({
+	only: z.enum(['push', 'mail']).optional(),
+});
 const pushSchema = z.object({
 	noticeId: z.string().min(1),
 	subscriptionId: z.string().min(1),
@@ -32,7 +35,7 @@ export function defineNotifyQueues(options: NotifyQueueOptions = {}) {
 		keepCompleted: { age: '1d', count: 1_000_000 },
 	} as const;
 	return {
-		/** `notify-deliver`: one job per notice; plans the delivery and fans it out. */
+		/** `notify-deliver`: one job per notice (two when its push is held: mail now, push later); plans the delivery and fans it out. */
 		deliver: defineQueue({
 			name: 'notify-deliver',
 			schema: deliverSchema,
@@ -43,7 +46,7 @@ export function defineNotifyQueues(options: NotifyQueueOptions = {}) {
 		/** `notify-mail`: one job per notice, when the plan says to mail. */
 		mail: defineQueue({
 			name: 'notify-mail',
-			schema: deliverSchema,
+			schema: noticeSchema,
 			...common,
 		}),
 	} as const;
@@ -57,7 +60,7 @@ export const notifyMailQueue = notifyQueueDefinitions.mail;
 
 export type NotifyDeliverQueue = BoundQueue<typeof deliverSchema>;
 export type NotifyPushQueue = BoundQueue<typeof pushSchema>;
-export type NotifyMailQueue = BoundQueue<typeof deliverSchema>;
+export type NotifyMailQueue = BoundQueue<typeof noticeSchema>;
 
 /** The three bound queues the dispatcher and the workers use. */
 export interface NotifyQueues {

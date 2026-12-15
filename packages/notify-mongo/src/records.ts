@@ -32,6 +32,10 @@ export function noticeDocument(
 		readAt: notice.readAt,
 		createdAt: notice.createdAt,
 		seq,
+		...(notice.pushHold === undefined ? {} : { pushHold: notice.pushHold }),
+		...(notice.pushedWith === undefined
+			? {}
+			: { pushedWith: notice.pushedWith }),
 		...where(partition),
 	};
 }
@@ -50,6 +54,8 @@ export function toNotice(
 		inApp: document.inApp,
 		readAt: document.readAt,
 		createdAt: document.createdAt,
+		...(document.pushHold == null ? {} : { pushHold: document.pushHold }),
+		...(document.pushedWith == null ? {} : { pushedWith: document.pushedWith }),
 	};
 }
 
@@ -121,5 +127,14 @@ export function toPreferences(document: PreferenceDocument): StoredPreferences {
 		overrides: overrides as StoredPreferences['overrides'],
 		showPreviews: document.showPreviews,
 		seenUpTo: document.seenUpTo ?? null,
+		...(document.quietHours
+			? {
+					quietHours: {
+						start: document.quietHours.start,
+						end: document.quietHours.end,
+						timeZone: document.quietHours.timeZone,
+					},
+				}
+			: {}),
 	};
 }

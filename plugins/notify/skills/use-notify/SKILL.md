@@ -71,8 +71,9 @@ baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
 
 - **App wiring end to end** (catalogue, store, queues, key file, mail,
   service, workers): `@softistx/notify`'s `docs/guide/wiring.md`.
-- **Preferences, sensitive types and locked channels:** its
-  `docs/guide/preferences.md`. **Key rotation:** `docs/guide/key-rotation.md`
+- **Preferences, sensitive types and locked channels, quiet hours and
+  grouped pushes** (`quietHours`, `push.groupWithinMs`; a MongoDB deploy
+  re-runs `syncNoticeStore`): its `docs/guide/preferences.md`. **Key rotation:** `docs/guide/key-rotation.md`
   (`push-keys generate|rotate|prune|public`, `loadVapidKeyFile`).
 - **Background delivery:** `docs/guide/redis.md` (`createRedisDispatcher`,
   `startNotifyWorkers`, `onFailed`, job ids).

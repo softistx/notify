@@ -68,6 +68,69 @@ export const describeNoticeListing: Suite = (get) => {
 			expect(await pageThrough(get(), {}, 3)).toEqual([c.id, b.id, a.id]);
 		});
 
+		test('a held push is claimed once, by one lead, and read back', async () => {
+			const store = get();
+			const [a, b] = [
+				notice(ADA, { pushHold: 'quiet', pushedWith: null }),
+				notice(ADA, { pushHold: 'quiet', pushedWith: null }),
+			];
+			const read = notice(ADA, { pushHold: 'quiet', pushedWith: null });
+			const other = notice(BOB, { pushHold: 'quiet', pushedWith: null });
+			const grouped = notice(ADA, {
+				type: 'mention',
+				pushHold: 'group',
+				pushedWith: null,
+			});
+			for (const n of [a, b, read, other, grouped]) await store.insertNotice(n);
+			await store.markRead(ADA, [read.id], at(900));
+			const first = await store.claimHeldPush(ADA, {
+				hold: 'quiet',
+				leadId: a.id,
+			});
+			expect(first).toBe(2);
+			expect(
+				await store.claimHeldPush(ADA, { hold: 'quiet', leadId: b.id }),
+			).toBe(0);
+			expect((await store.listPushedWith(ADA, a.id)).map((n) => n.id)).toEqual([
+				a.id,
+				b.id,
+			]);
+			expect(await store.listPushedWith(ADA, b.id)).toEqual([]);
+			expect(await store.listPushedWith(BOB, a.id)).toEqual([]);
+			expect(
+				await store.claimHeldPush(BOB, { hold: 'quiet', leadId: other.id }),
+			).toBe(1);
+		});
+
+		test('a group claim is limited to its type', async () => {
+			const store = get();
+			const mention = notice(ADA, {
+				type: 'mention',
+				pushHold: 'group',
+				pushedWith: null,
+			});
+			const comment = notice(ADA, {
+				type: 'comment',
+				pushHold: 'group',
+				pushedWith: null,
+			});
+			await store.insertNotice(mention);
+			await store.insertNotice(comment);
+			expect(
+				await store.claimHeldPush(ADA, {
+					hold: 'group',
+					type: 'mention',
+					leadId: mention.id,
+				}),
+			).toBe(1);
+			expect(
+				(await store.listPushedWith(ADA, mention.id)).map((n) => n.id),
+			).toEqual([mention.id]);
+			expect(
+				await store.claimHeldPush(ADA, { hold: 'quiet', leadId: 'x' }),
+			).toBe(0);
+		});
+
 		test('a cursor that matches no notice returns no rows', async () => {
 			await get().insertNotice(notice(ADA));
 			expect(

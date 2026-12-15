@@ -176,3 +176,18 @@ const mail = createFakeMailer();
 const notify = createNotify({ catalogue, store: createMemoryStore(), dispatcher, push, mail, baseUrl: 'https://app.example', recipients, render });
 dispatcher.handler = notify.deliver; // a notice is delivered as soon as it is recorded
 ```
+
+A job with a `notBefore` in the future (a held push) waits in the inline
+dispatcher. Give it a clock, and release what is due:
+
+```ts
+let now = Date.parse('2030-01-15T23:00:00-05:00');
+const dispatcher = createInlineDispatcher({ clock: () => now });
+// ... notify(...): the push is held
+now = Date.parse('2030-01-16T07:00:00-05:00');
+await dispatcher.releaseDue(); // runs the jobs now due
+```
+
+`dispatcher.jobs` lists every job seen and `dispatcher.pending` the held ones.
+It has no retry and no timers, so it stays in `/testing` and is not for
+production.

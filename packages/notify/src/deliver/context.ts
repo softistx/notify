@@ -115,11 +115,13 @@ export async function renderFor(
 	contact: Contact,
 	channel: ChannelId,
 	preview: boolean,
+	count?: number,
 ) {
 	const view = await context.render(notice, {
 		locale: contact.locale,
 		channel,
 		preview,
+		...(count !== undefined && { count }),
 	});
 	return {
 		title: view.title,

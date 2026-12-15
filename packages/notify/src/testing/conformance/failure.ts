@@ -20,6 +20,9 @@ export const describeFailure = (
 				() => store.getSubscription('s'),
 				() => store.listSubscriptions(ADA),
 				() => store.upsertSubscription(subscription(ADA)),
+				() => store.setQuietHours(ADA, null),
+				() => store.claimHeldPush(ADA, { hold: 'quiet', leadId: 'n' }),
+				() => store.listPushedWith(ADA, 'n'),
 			];
 			for (const call of calls) {
 				await expect(call()).rejects.toBeInstanceOf(StoreFailure);

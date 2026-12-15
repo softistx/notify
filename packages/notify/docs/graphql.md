@@ -64,9 +64,25 @@ type NotificationPreference {
   enabled: Boolean!
 }
 
+type QuietHours {
+  "HH:MM, 24 hours, in the time zone"
+  start: String!
+  end: String!
+  "IANA time zone, e.g. America/New_York"
+  timeZone: String!
+}
+
+input QuietHoursInput {
+  start: String!
+  end: String!
+  timeZone: String!
+}
+
 type NotificationPreferences {
   preferences: [NotificationPreference!]!
   showPreviews: Boolean!
+  "null: no quiet hours"
+  quietHours: QuietHours
   push: PushAvailability!
 }
 
@@ -104,6 +120,8 @@ type Mutation {
   updateNotificationPreferences(
     preferences: [NotificationPreferenceInput!]
     showPreviews: Boolean
+    "null clears the window; leaving it out changes nothing"
+    quietHours: QuietHoursInput
   ): NotificationPreferences!
 }
 ```
@@ -182,6 +200,7 @@ export const resolvers = {
 			args: {
 				preferences?: { type: string; channel: keyof typeof TO_CHANNEL; enabled?: boolean | null }[] | null;
 				showPreviews?: boolean | null;
+				quietHours?: { start: string; end: string; timeZone: string } | null;
 			},
 			context: Context,
 		) => {
@@ -193,6 +212,8 @@ export const resolvers = {
 				context.notify.preferences.update(viewer(context), {
 					value,
 					...(args.showPreviews == null ? {} : { showPreviews: args.showPreviews }),
+					// undefined leaves it, null clears it
+					...(args.quietHours === undefined ? {} : { quietHours: args.quietHours }),
 				}),
 			);
 			return preferencesPayload(view);
@@ -211,6 +232,7 @@ function preferencesPayload(view: Awaited<ReturnType<Notify['preferences']['get'
 			})),
 		),
 		showPreviews: view.showPreviews,
+		quietHours: view.quietHours,
 		push: view.push,
 	};
 }

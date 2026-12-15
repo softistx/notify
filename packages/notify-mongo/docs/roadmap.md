@@ -18,6 +18,10 @@ Nothing yet.
 
 ## Shipped
 
+### Quiet hours and push grouping
+
+`quietHours` in the preferences document, `pushHold` and `pushedWith` on a notice, the atomic claim of held notices, and two partial indexes (`recipientHeld`, `recipientCarriedBy`). Re-run `syncNoticeStore` at the deploy.
+
 ### 0.1.0
 
 The MongoDB store for `@softistx/notify`: notices, preferences and push subscriptions, with their indexes, an optional partition and a `syncNoticeStore` deployment step.

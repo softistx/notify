@@ -15,9 +15,12 @@ export { NotifyError, StoreFailure } from './errors';
 export type { Notify, NotifyOptions } from './notify';
 export { createNotify } from './notify';
 export type {
+	AllowChannel,
+	ChannelGateInput,
 	Contact,
 	Dispatcher,
 	EndpointCheck,
+	GatedChannel,
 	ListNoticesQuery,
 	Mailer,
 	NoticeStore,
@@ -32,7 +35,11 @@ export type {
 	RenderContext,
 	Rendering,
 } from './ports';
-export type { PreferencesUpdate, PreferencesView } from './preferences';
+export type {
+	DisabledBy,
+	PreferencesUpdate,
+	PreferencesView,
+} from './preferences';
 export { MAX_PAYLOAD_BYTES, PUSH_TTL_SECONDS } from './preview';
 export type {
 	ChannelId,

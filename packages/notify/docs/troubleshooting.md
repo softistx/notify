@@ -70,10 +70,19 @@ In a delivery report a `refused` with `invalid-url` means `render` returned an
 backslash, no whitespace); `payload-too-large` means the push payload still
 exceeded 3993 bytes after the body was cut.
 
+## `channel-gate-failed` warning, or a push and mail that never go out
+
+Your `allowChannel` port threw or rejected, so the channel was skipped for that
+notice (fail closed) and `onWarning` got `{ code: 'channel-gate-failed', noticeId, channel, error }`.
+`noticeId` is `null` when the gate failed during `preferences.get`, where the
+channel then reads `disabledBy: 'organisation'`. Fix the port (a policy store
+that is down is the usual cause); the skipped notice is not retried. A gate
+that returns `false` is not an error: the skip reason is `channel-gated`. In-app is never gated.
+
 ## `skipped`: `channel-off`, `no-verified-email`, `recipient-unreachable`, ...
 
 Not an error: the delivery had nothing to do. `channel-off`: the user turned
-the channel off. `no-verified-email`: `recipients.contact` returned no `email`.
+the channel off (`channel-gated`: the app's `allowChannel` refused it). `no-verified-email`: `recipients.contact` returned no `email`.
 `recipient-unreachable`: `canReceive` is false or `contact` returned `null`.
 `notice-not-found`: the notice was removed. `mail-unavailable`: no `mail` or
 `baseUrl` was given to `createNotify`.

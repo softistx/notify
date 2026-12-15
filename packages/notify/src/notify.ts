@@ -3,6 +3,7 @@ import { createDelivery, type NotifyWarning } from './deliver';
 import { listNotices } from './list';
 import { createNotices } from './notices';
 import type {
+	AllowChannel,
 	Dispatcher,
 	EndpointCheck,
 	ListNoticesQuery,
@@ -45,6 +46,14 @@ export interface NotifyOptions<T extends string = string> {
 	 * `@softistx/push`'s `checkEndpoint(endpoint, { allowedHosts })` fits.
 	 */
 	readonly checkEndpoint?: (endpoint: string) => EndpointCheck;
+	/**
+	 * The app's channel gate, for an organisation-level switch per type. Asked at
+	 * delivery time for push and mail, never for in-app; `false` skips the
+	 * channel for that notice, and `preferences.get` reports it in
+	 * `disabledBy`. A throw fails closed and raises a `channel-gate-failed`
+	 * warning. Without it, nothing is gated.
+	 */
+	readonly allowChannel?: AllowChannel;
 	/** Told what a delivery could not do without failing; none by default. */
 	readonly onWarning?: (warning: NotifyWarning) => void;
 	readonly clock?: () => Date;
@@ -115,7 +124,13 @@ export function createNotify<T extends string = string>(
 		clock,
 		newId,
 	});
-	const preferences = createPreferences({ catalogue, store, push });
+	const preferences = createPreferences({
+		catalogue,
+		store,
+		push,
+		allowChannel: options.allowChannel,
+		onWarning: options.onWarning,
+	});
 	const delivery = createDelivery({
 		catalogue,
 		store,
@@ -124,6 +139,7 @@ export function createNotify<T extends string = string>(
 		push,
 		mail: options.mail,
 		baseUrl,
+		allowChannel: options.allowChannel,
 		clock,
 		onWarning: options.onWarning,
 	});

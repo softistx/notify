@@ -221,3 +221,30 @@ export type Render<T extends string = string> = (
 	notice: Notice<T>,
 	context: RenderContext,
 ) => Rendering | Promise<Rendering>;
+
+/** The channels an organisation-level gate can switch off: in-app is never gated. */
+export type GatedChannel = 'push' | 'mail';
+
+/** What `allowChannel` is asked. */
+export interface ChannelGateInput {
+	readonly recipient: Recipient;
+	readonly type: string;
+	readonly channel: GatedChannel;
+	/**
+	 * The notice being delivered. `null` when the gate is asked for the
+	 * preferences read (`preferences.get`), where no notice exists yet: answer
+	 * from the recipient and the type alone.
+	 */
+	readonly notice: Notice | null;
+}
+
+/**
+ * Lets the app switch a channel off for a type (an organisation's setting, for
+ * example) without touching the user's own choice. Consulted at delivery time
+ * for push and mail, never for in-app: the notice stays stored and visible.
+ * `false` skips the channel for that notice. A throw or rejection fails closed
+ * (the channel is skipped) and is reported as a `channel-gate-failed` warning.
+ */
+export type AllowChannel = (
+	input: ChannelGateInput,
+) => boolean | Promise<boolean>;

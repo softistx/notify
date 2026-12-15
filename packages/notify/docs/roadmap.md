@@ -23,6 +23,10 @@ Nothing in progress.
 
 ## Shipped
 
+### Channel gate
+
+`allowChannel` on `createNotify` lets an app switch push and mail off per type (an organisation-level setting) at delivery time while the in-app notice stays. `preferences.get` reports `disabledBy` so a UI can grey the channel out; the user's own choice is kept.
+
 ### Quiet hours and push grouping
 
 A recipient's quiet hours (`preferences.update(..., { quietHours })`, windows across midnight, DST-safe) and a per-type grouping window (`push.groupWithinMs`) hold a push and send it once, grouped when several are still unread. In-app and mail are never held. Redis releases it with a delayed job; the MongoDB store keeps the claim atomically.

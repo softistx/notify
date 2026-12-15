@@ -1,6 +1,8 @@
 import type { Catalogue } from '../catalogue';
 import type {
+	AllowChannel,
 	Contact,
+	GatedChannel,
 	Mailer,
 	NoticeStore,
 	PushOptions,
@@ -46,6 +48,13 @@ export type NotifyWarning =
 			readonly noticeId: string;
 			readonly subscriptionId: string;
 			readonly reason: string;
+	  }
+	| {
+			/** `allowChannel` threw or rejected: the channel was skipped for this notice (fail closed). */
+			readonly code: 'channel-gate-failed';
+			readonly noticeId: string | null;
+			readonly channel: GatedChannel;
+			readonly error: unknown;
 	  };
 
 /** What every delivery step needs; plain functions take it as their first argument. */
@@ -58,6 +67,7 @@ export interface DeliveryContext {
 	readonly mail: Mailer | undefined;
 	/** The https origin mail links are resolved against. */
 	readonly baseUrl: string | undefined;
+	readonly allowChannel: AllowChannel | undefined;
 	readonly clock: () => Date;
 	readonly onWarning: ((warning: NotifyWarning) => void) | undefined;
 }
@@ -76,6 +86,47 @@ export function warn(context: DeliveryContext, warning: NotifyWarning): void {
 		context.onWarning?.(warning);
 	} catch {
 		// A hook that throws is not the delivery's failure.
+	}
+}
+
+/**
+ * Whether the app's gate lets the notice out on a channel. No gate, or a
+ * channel that is not gated: yes. A gate that throws: no, and a warning.
+ */
+export async function isAllowed(
+	context: DeliveryContext,
+	notice: Notice,
+	channel: GatedChannel,
+): Promise<boolean> {
+	if (!context.allowChannel) return true;
+	return askGate(context.allowChannel, context.onWarning, {
+		recipient: { iss: notice.iss, sub: notice.sub },
+		type: notice.type,
+		channel,
+		notice,
+	});
+}
+
+/** Asks the gate once; a throw or a rejection answers `false` and warns. Shared with the preferences read. */
+export async function askGate(
+	allowChannel: AllowChannel,
+	onWarning: DeliveryContext['onWarning'],
+	input: Parameters<AllowChannel>[0],
+): Promise<boolean> {
+	try {
+		return (await allowChannel(input)) === true;
+	} catch (error) {
+		try {
+			onWarning?.({
+				code: 'channel-gate-failed',
+				noticeId: input.notice?.id ?? null,
+				channel: input.channel,
+				error,
+			});
+		} catch {
+			// A hook that throws is not the delivery's failure.
+		}
+		return false;
 	}
 }
 

@@ -1,5 +1,5 @@
 import { pushInfo } from '../push-state';
-import { type DeliveryContext, load } from './context';
+import { type DeliveryContext, isAllowed, load } from './context';
 import { claimHeld } from './held';
 
 /** What a notice goes to: the subscriptions to push to and whether to mail. */
@@ -23,8 +23,14 @@ export async function planDelivery(
 	if (!loaded?.contact?.canReceive) return null;
 	const { push, mail, baseUrl, store } = context;
 	const { notice, recipient, contact, on } = loaded;
+	// The gate comes last: it is the app's call, made only for a channel the
+	// user and the contact would otherwise reach.
 	const subscriptions =
-		options.only !== 'mail' && push && pushInfo(push).available && on('push')
+		options.only !== 'mail' &&
+		push &&
+		pushInfo(push).available &&
+		on('push') &&
+		(await isAllowed(context, notice, 'push'))
 			? await store.listSubscriptions(recipient)
 			: [];
 	// A held push is claimed once, here, before it fans out: a notice read in
@@ -36,7 +42,12 @@ export async function planDelivery(
 	return {
 		push: held ? subscriptions.map((subscription) => subscription.id) : [],
 		mail: Boolean(
-			options.only !== 'push' && mail && baseUrl && on('mail') && contact.email,
+			options.only !== 'push' &&
+				mail &&
+				baseUrl &&
+				on('mail') &&
+				contact.email &&
+				(await isAllowed(context, notice, 'mail')),
 		),
 	};
 }

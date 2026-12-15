@@ -82,7 +82,7 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 | `unsubscribePush(recipient, endpoint)` | `true` when one was removed. |
 | `planDelivery(noticeId, { only? })` | `{ push: subscriptionId[], mail: boolean }`, or `null` when the notice is gone or the recipient cannot be reached. What a queue worker fans out. |
 | `deliver({ noticeId })` | Runs the plan, then each delivery. Returns a `DeliveryReport`. |
-| `deliverPush(noticeId, subscriptionId)` / `deliverMail(noticeId)` | One delivery each: the seam a queue worker calls. |
+| `deliverPush(noticeId, subscriptionId)` / `deliverMail(noticeId)` / `deliverDigest(digest)` | One delivery each: the seam a queue worker calls. `digest` is a `DigestJob` (`{ iss, sub, key, at }`, exported with `MailDigest` and `MailHold`). |
 
 **Options.**
 
@@ -103,7 +103,7 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 
 **Grouped pushes.** When several held notices are released as one push, `render` is called with `count` (2 or more) and `preview: false`; a custom `NoticeStore` must also implement `setQuietHours`, `claimHeldPush` and `listPushedWith`, which `describeNoticeStore` checks.
 
-**Daily mail digest.** A recipient who sets `mailDigest` gets the mail of every type not marked `mail: { immediate: true }` as one mail a day, at that local time (DST-safe), instead of one per notice. In-app and push are unaffected. The digest lists every notice held since the last one, read or not (it is a record of the day, and a notice read in the app is still part of it); each is rendered with your `render` (`RenderContext.kind` is `'digest'`, `notices` holds the listed notices) and the list is capped at the newest 50. A custom `NoticeStore` must also implement `setMailDigest`, `claimMailDigest` and `listMailedWith`, which `describeNoticeStore` checks. The `allowChannel` gate is asked per notice at digest time. A notice is never mailed twice.
+**Daily mail digest.** A recipient who sets `mailDigest` gets the mail of every type not marked `mail: { immediate: true }` as one mail a day, at that local time (DST-safe), instead of one per notice. In-app and push are unaffected. The digest lists every notice held and created before the digest time, since the last one, read or not (it is a record of the day, and a notice read in the app is still part of it); each is rendered with your `render` (`RenderContext.kind` is `'digest'`, `notices` holds the listed notices) and the list is capped at the newest 50. A custom `NoticeStore` must also implement `setMailDigest`, `claimMailDigest` and `listMailedWith`, which `describeNoticeStore` checks. The `allowChannel` gate is asked per notice at digest time. A notice is never mailed twice.
 
 **Preview rule.** Full content (title, body) goes to push and mail only when the user turned previews on and the type is not `sensitive`. Otherwise `render` is called with `preview: false` and the core drops any body; `href` is an app path on every channel (`/...`: one leading slash, no `//`, no backslash, no control character or whitespace, and it stays on the origin it is resolved against); anything else is refused (`invalid-url`) for push and mail alike.
 
@@ -138,7 +138,7 @@ await workers.stop({ grace: '10s' }); // on shutdown
 | `notifyDeliverQueue`, `notifyPushQueue`, `notifyMailQueue`, `notifyQueueDefinitions` | The queue definitions: 5 attempts, backoff doubling from 30 s to 30 min, finished jobs kept a day or the last 1,000,000. `defineNotifyQueues({ attempts, backoff })` builds them with other values. Give them to `defineRedis({ queues })`. |
 | `bindNotifyQueues(client)` | The three queues bound by hand to a Bun `RedisClient`, no prefix. |
 | `createRedisDispatcher(queues, { priority? })` | A `Dispatcher` that adds job `notice-<id>` to `notify-deliver`; adding it again keeps the first. |
-| `startNotifyWorkers(notify, queues, { concurrency?, onOutcome?, onFailed?, onRetry?, onError? })` | `notify-deliver` plans once and adds `push-<hash of noticeId and subscriptionId>` per device and `mail-<noticeId>`; the push and mail workers deliver. Returns `{ stop({ grace? }) }`. `onOutcome` gets a `NotifyJobOutcome` (`{ queue: 'push' | 'mail', noticeId, subscriptionId?, outcome }`). |
+| `startNotifyWorkers(notify, queues, { concurrency?, onOutcome?, onFailed?, onRetry?, onError? })` | `notify-deliver` sends a daily digest itself (`digest-<hash>` jobs), or plans once and adds `push-<hash of noticeId and subscriptionId>` per device and `mail-<noticeId>`; the push and mail workers deliver. Returns `{ stop({ grace? }) }`. `onOutcome` gets a `NotifyJobOutcome` (`{ queue: 'push' | 'mail' | 'digest', noticeId, subscriptionId?, outcome }`). |
 
 A retryable outcome fails only its own job, and the queue retries it (the provider's `retryAfterMs` sets the wait, 1 s to 30 min); `refused` and `skipped` are final and reach `onOutcome`. A job that spends its attempts stays `failed` for 7 days (`queue.retry(id)` runs it again) and reaches `onFailed` (`console.error` without one); `onRetry` sees each retry and `onError` the worker's own errors (`console.error` by default). See the [guide](docs/guide/redis.md).
 

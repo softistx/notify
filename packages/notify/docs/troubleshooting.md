@@ -145,7 +145,7 @@ time on purpose (`mailHold: 'digest'`; the mail step reports `skipped:
 digest-held`). It is sent by the delayed `digest-<hash>` job: check
 `queue.get('digest-<hash>')` is `delayed` and a worker runs. The digest is
 empty, and no mail goes, when every held notice was refused by `allowChannel`
-or the user turned the type's mail off since; a recipient with no verified
+or the user turned the type's mail off since (`onOutcome` reports `skipped: nothing-to-send`; an unreachable recipient is `recipient-unreachable` or `no-verified-email`, no mailer or `baseUrl` is `mail-unavailable`); a recipient with no verified
 address keeps them for the next digest. A type that must arrive at once
 declares `mail: { immediate: true }`. With MongoDB, run `syncNoticeStore(db)`
 again at the deploy that adds this.

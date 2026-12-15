@@ -174,8 +174,8 @@ local day and digest time). Rules:
 - a recipient who cannot be mailed (no verified address, `canReceive` false)
   keeps the notices for the next digest.
 
-**Rendering.** Your `render` is called with `kind: 'digest'`, `notice` the
-latest notice, `notices` the listed ones (oldest first), `count` their number
+**Rendering.** Your `render` is called with `kind: 'digest'` (optional on the context, so existing renders compile), `notice` the
+latest notice, `notices` the listed ones (oldest first), `count` the total kept (which can exceed `notices.length`, capped at 50)
 and `preview` true only when every one allows a preview. Its title and body
 become the mail's subject and header; the core then appends one line per notice,
 each rendered with the usual `render` (with its own preview rule) and linked

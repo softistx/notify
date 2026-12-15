@@ -50,6 +50,8 @@ The store passes `describeNoticeStore` from `@softistx/notify/testing`, against 
 | --- | --- | --- |
 | `notifyNotices` | `recipientNewestFirst`: `{ iss, sub, createdAt: -1, seq: -1 }`, partial on `inApp: true` | `listNotices` (read and unread, the cursor), `countUnread`, `markRead` (the unread filter runs over the same key) |
 | `notifyNotices` | `recipientUnread`: the same key, partial on `inApp: true` and `readAt: null` | `countUnread`, `markRead` and the unread listing, which touch only the unread rows |
+| `notifyNotices` | `recipientHeld`: `{ iss, sub, pushHold, type }`, partial on `pushHold` being a string | `claimHeldPush`, the release of a held push |
+| `notifyNotices` | `recipientCarriedBy`: `{ iss, sub, pushedWith }`, partial on `pushedWith` being a string | `listPushedWith` |
 | `notifyPushSubscriptions` | `idUnique`: `{ id: 1 }`, unique | `getSubscription`, `deleteSubscription`, `markSubscriptionSuccess` |
 | `notifyPushSubscriptions` | `recipientOldest`: `{ iss, sub, createdAt: 1, seq: 1 }` | `listSubscriptions` |
 

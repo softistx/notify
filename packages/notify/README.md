@@ -66,7 +66,7 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 
 ## API
 
-**Catalogue.** `defineNotices({ types })`. Each type takes `sensitive?`, `locked?: ChannelId[]` and `defaults?: Partial<Record<ChannelId, boolean>>`. `ChannelId` is `'inApp' | 'push' | 'mail'`. Built-in defaults: in-app on, push on, mail off; previews off. A locked channel is always on and a write to it is refused.
+**Catalogue.** `defineNotices({ types })`. Each type takes `sensitive?`, `locked?: ChannelId[]` `defaults?: Partial<Record<ChannelId, boolean>>` and `push?: { groupWithinMs?, ignoreQuietHours? }` (`PushHoldOptions`: a grouping window of 1 ms to `MAX_GROUP_WINDOW_MS`, and an opt-out of the recipient's quiet hours; see [Quiet hours and grouped pushes](docs/guide/preferences.md#quiet-hours-and-grouped-pushes)). `ChannelId` is `'inApp' | 'push' | 'mail'`. Built-in defaults: in-app on, push on, mail off; previews off. A locked channel is always on and a write to it is refused.
 
 **`createNotify({ catalogue, store, dispatcher, render, recipients, push?, mail?, baseUrl?, defaultLocale?, checkEndpoint?, onWarning?, clock?, newId? })`** returns the service below. `createNotify<T>` infers the type ids `T` from the catalogue (`defineNotices` keeps them as literals), so `notify(recipient, { type: 'nope' })` does not compile; `render` gets a `Notice<T>` and `preferences.update` takes `PreferencesUpdate<T>`. A catalogue typed `string` keeps every id open.
 
@@ -99,6 +99,8 @@ A recipient is `{ iss, sub }`. The library depends on no identity provider.
 **Errors.** `NotifyError` with a `code`: `push-unavailable`, `invalid-subscription`, `unknown-type`, `unknown-channel`, `channel-locked`, `invalid-argument`, `delivery-retryable` (with `retryAfterMs` when known). `StoreFailure` is what a store adapter throws for a failure; an absence is `null`.
 
 **Delivery.** A push goes to each subscription when the type's push is on and the recipient `canReceive`; mail goes to the verified address only. Outcomes: sent; gone (404/410: the subscription is deleted); refused (final, completes); retryable (throws `delivery-retryable` after the other deliveries ran). The payload is `{ title, body?, url, tag }` with tag `type:ref` (the notice id when there is no ref), TTL 86400 s, and a topic of 32 characters from the SHA-256 of the tag. It holds at most 3993 bytes: a longer body is cut on a code point and ends with `…`; if it still does not fit, the delivery is refused (`payload-too-large`).
+
+**Grouped pushes.** When several held notices are released as one push, `render` is called with `count` (2 or more) and `preview: false`; a custom `NoticeStore` must also implement `setQuietHours`, `claimHeldPush` and `listPushedWith`, which `describeNoticeStore` checks.
 
 **Preview rule.** Full content (title, body) goes to push and mail only when the user turned previews on and the type is not `sensitive`. Otherwise `render` is called with `preview: false` and the core drops any body; `href` is an app path on every channel (`/...`: one leading slash, no `//`, no backslash, no control character or whitespace, and it stays on the origin it is resolved against); anything else is refused (`invalid-url`) for push and mail alike.
 

@@ -44,7 +44,8 @@ export async function deliverDigest(
 	if (!contact.email) return skipped('no-verified-email');
 	await store.claimMailDigest(recipient, {
 		leadKey: digest.key,
-		before: new Date(digest.at),
+		// never earlier than now: a notice made in a repeated DST hour is not left behind
+		before: new Date(Math.max(digest.at, context.clock().getTime())),
 	});
 	const claimed = await store.listMailedWith(recipient, digest.key);
 	const stored = await store.getPreferences(recipient);

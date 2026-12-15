@@ -9,7 +9,8 @@ export interface EndpointOptions {
 }
 
 export type EndpointCheck =
-	{ ok: true; url: URL } | { ok: false; reason: string };
+	| { ok: true; url: URL }
+	| { ok: false; reason: string };
 
 const MAX_LENGTH = 2048;
 const BLOCKED_SUFFIXES = [

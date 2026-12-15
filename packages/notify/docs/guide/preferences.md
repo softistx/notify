@@ -113,7 +113,8 @@ When a held push is released:
 A push due inside quiet hours is released when the window ends; all the held
 notices of the recipient then go out together, whatever their type. A grouping
 window that ends inside quiet hours is released at the end of quiet hours.
-Mail is delivered as usual, at once.
+Mail is delivered as usual, at once, unless the recipient has a
+[daily digest](#daily-mail-digest).
 
 The store keeps `pushHold` (`'quiet'` or `'group'`) and `pushedWith` on the
 `Notice`, and `quietHours` in the preferences. A release is a delayed
@@ -123,6 +124,75 @@ The inline test dispatcher honours `notBefore`, see the
 [wiring guide](wiring.md#testing).
 
 An app-wide default window is not offered: a user could not opt out of it.
+
+## Daily mail digest
+
+By default every notice is mailed at once. A recipient can ask for one mail a
+day instead. In-app notices and pushes are never held by it.
+
+```ts
+await notify.preferences.update(user, {
+	mailDigest: { hour: '08:00', timeZone: 'America/New_York' },
+});
+(await notify.preferences.get(user)).mailDigest; // { hour, timeZone }, or null
+await notify.preferences.update(user, { mailDigest: null }); // mail at once
+```
+
+A malformed time or an unknown zone is `invalid-argument`; leaving `mailDigest`
+out changes nothing. The zone is resolved with `Intl`, so a change of
+daylight-saving time moves the digest correctly: a time that does not exist
+that day runs just after the gap, a repeated one at its first pass.
+
+**What goes in the digest.** When a notice's mail would go out (`mail` and
+`baseUrl` set, the type's mail channel on, the type not `mail: { immediate:
+true }`) and the recipient has a digest, the notice is stored with
+`mailHold: 'digest'` and one delayed job is scheduled at the next digest time.
+Types that must not wait (a security alert, a one-time code) opt out:
+
+```ts
+defineNotices({
+	types: {
+		comment: {},
+		security: { sensitive: true, mail: { immediate: true } },
+	},
+});
+```
+
+**What the digest does.** At the digest time the job claims, atomically, every
+notice of the recipient that is held for the digest and not yet mailed, and
+sends one mail with the idempotency key `digest-<hash>` (one per recipient,
+local day and digest time). Rules:
+
+- notices created before the digest time are included, **read or not**: the
+  digest is the day's record, and a notice read in the app is still listed;
+- the `allowChannel` gate and the user's own mail choice are checked again per
+  notice at digest time: a notice that is no longer allowed is left out, and
+  nothing is sent when none is left;
+- the list shows the newest 50 notices, and `count` is the total kept;
+- a notice is never mailed twice: a retry after a failed send finds the same
+  set, and a re-run after success finds nothing;
+- a recipient who cannot be mailed (no verified address, `canReceive` false)
+  keeps the notices for the next digest.
+
+**Rendering.** Your `render` is called with `kind: 'digest'`, `notice` the
+latest notice, `notices` the listed ones (oldest first), `count` their number
+and `preview` true only when every one allows a preview. Its title and body
+become the mail's subject and header; the core then appends one line per notice,
+each rendered with the usual `render` (with its own preview rule) and linked
+with `new URL(href, baseUrl)`. Branch on `context.kind` to word the header
+("3 new notices"); `href` is an app path as for any mail.
+
+```ts
+render: (notice, context) =>
+	context.kind === 'digest'
+		? { title: `Your daily digest (${context.count})`, href: '/inbox' }
+		: { title: 'New comment', href: `/c/${notice.ref}` },
+```
+
+The store keeps `mailHold` (`'digest'`) and `mailedWith` on the `Notice`, and
+`mailDigest` in the preferences. The digest is a delayed job on the Redis queue
+(see the [Redis guide](redis.md)); the inline test dispatcher honours it like
+a held push, see the [wiring guide](wiring.md#in-specs).
 
 ## Channel gate: an organisation-level switch
 

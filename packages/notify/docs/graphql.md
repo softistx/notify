@@ -78,6 +78,18 @@ input QuietHoursInput {
   timeZone: String!
 }
 
+type MailDigest {
+  "HH:MM, 24 hours, in the time zone"
+  hour: String!
+  "IANA time zone, e.g. America/New_York"
+  timeZone: String!
+}
+
+input MailDigestInput {
+  hour: String!
+  timeZone: String!
+}
+
 type DisabledChannel {
   type: String!
   channel: NotificationChannel!
@@ -90,6 +102,8 @@ type NotificationPreferences {
   disabledChannels: [DisabledChannel!]!
   "null: no quiet hours"
   quietHours: QuietHours
+  "null: mail at once, no daily digest"
+  mailDigest: MailDigest
   push: PushAvailability!
 }
 
@@ -129,6 +143,8 @@ type Mutation {
     showPreviews: Boolean
     "null clears the window; leaving it out changes nothing"
     quietHours: QuietHoursInput
+    "null clears the digest (mail at once); leaving it out changes nothing"
+    mailDigest: MailDigestInput
   ): NotificationPreferences!
 }
 ```
@@ -208,6 +224,7 @@ export const resolvers = {
 				preferences?: { type: string; channel: keyof typeof TO_CHANNEL; enabled?: boolean | null }[] | null;
 				showPreviews?: boolean | null;
 				quietHours?: { start: string; end: string; timeZone: string } | null;
+				mailDigest?: { hour: string; timeZone: string } | null;
 			},
 			context: Context,
 		) => {
@@ -221,6 +238,7 @@ export const resolvers = {
 					...(args.showPreviews == null ? {} : { showPreviews: args.showPreviews }),
 					// undefined leaves it, null clears it
 					...(args.quietHours === undefined ? {} : { quietHours: args.quietHours }),
+					...(args.mailDigest === undefined ? {} : { mailDigest: args.mailDigest }),
 				}),
 			);
 			return preferencesPayload(view);
@@ -246,6 +264,7 @@ function preferencesPayload(view: Awaited<ReturnType<Notify['preferences']['get'
 		),
 		showPreviews: view.showPreviews,
 		quietHours: view.quietHours,
+		mailDigest: view.mailDigest,
 		push: view.push,
 	};
 }

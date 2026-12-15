@@ -1,6 +1,7 @@
 import type { ListNoticesQuery, NoticeStore } from '../ports';
 import type {
 	ChannelId,
+	MailDigest,
 	Notice,
 	PushSubscriptionRecord,
 	QuietHours,
@@ -16,6 +17,7 @@ interface MutablePreferences {
 	showPreviews: boolean;
 	seenUpTo: Date | null;
 	quietHours: QuietHours | null;
+	mailDigest: MailDigest | null;
 }
 
 const owns = (
@@ -32,6 +34,8 @@ type NoticeMethods = Pick<
 	| 'markRead'
 	| 'claimHeldPush'
 	| 'listPushedWith'
+	| 'claimMailDigest'
+	| 'listMailedWith'
 >;
 
 function noticeMethods(notices: Notice[]): NoticeMethods {
@@ -119,6 +123,36 @@ function noticeMethods(notices: Notice[]): NoticeMethods {
 				)
 				.map(({ notice }) => notice);
 		},
+		async claimMailDigest(recipient, { leadKey, before }) {
+			let claimed = 0;
+			notices.forEach((notice, index) => {
+				if (
+					!owns(recipient, notice) ||
+					notice.mailHold !== 'digest' ||
+					notice.createdAt >= before ||
+					(notice.mailedWith ?? null) !== null
+				) {
+					return;
+				}
+				notices[index] = { ...notice, mailedWith: leadKey };
+				claimed += 1;
+			});
+			return claimed;
+		},
+		async listMailedWith(recipient, leadKey) {
+			return notices
+				.map((notice, index) => ({ notice, index }))
+				.filter(
+					({ notice }) =>
+						owns(recipient, notice) && notice.mailedWith === leadKey,
+				)
+				.sort(
+					(a, b) =>
+						a.notice.createdAt.getTime() - b.notice.createdAt.getTime() ||
+						a.index - b.index,
+				)
+				.map(({ notice }) => notice);
+		},
 	};
 }
 
@@ -128,6 +162,7 @@ type PreferenceMethods = Pick<
 	| 'setOverrides'
 	| 'setShowPreviews'
 	| 'setQuietHours'
+	| 'setMailDigest'
 	| 'advanceSeenUpTo'
 >;
 
@@ -143,6 +178,7 @@ function preferenceMethods(
 				showPreviews: false,
 				seenUpTo: null,
 				quietHours: null,
+				mailDigest: null,
 			};
 			preferences.set(key, value);
 		}
@@ -159,6 +195,9 @@ function preferenceMethods(
 				...(value.quietHours === null
 					? {}
 					: { quietHours: { ...value.quietHours } }),
+				...(value.mailDigest === null
+					? {}
+					: { mailDigest: { ...value.mailDigest } }),
 			};
 			return copy;
 		},
@@ -176,6 +215,9 @@ function preferenceMethods(
 		},
 		async setQuietHours(recipient, value) {
 			prefsOf(recipient).quietHours = value === null ? null : { ...value };
+		},
+		async setMailDigest(recipient, value) {
+			prefsOf(recipient).mailDigest = value === null ? null : { ...value };
 		},
 		async advanceSeenUpTo(recipient, upTo) {
 			const prefs = prefsOf(recipient);

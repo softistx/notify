@@ -19,6 +19,14 @@ through the `recipientHeld` and `recipientCarriedBy` indexes, added with push
 holding. A deployment that did not run `syncNoticeStore(db)` again lacks them
 and the claim scans the collection. Run it at the deploy.
 
+## A daily digest claim is slow
+
+The digest claims a recipient's notices through the `recipientMailHeld` and
+`recipientMailedBy` indexes, added with the daily mail digest. A deployment that
+did not run `syncNoticeStore(db)` again lacks them and the claim scans the
+collection. Run it at the deploy. Notices written before the upgrade have no
+`mailHold` and are never held, so they stay valid.
+
 ## Lists are slow, or `listNotices` scans the collection
 
 The indexes are missing: `syncNoticeStore` was never run on this database (or, with a partition, on the partitioned layout). Run it at deploy time; it reports what it created.

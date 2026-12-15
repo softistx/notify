@@ -1,5 +1,6 @@
 export type {
 	Catalogue,
+	MailOptions,
 	NoticeTypeDefinition,
 	PushHoldOptions,
 } from './catalogue';
@@ -44,6 +45,9 @@ export { MAX_PAYLOAD_BYTES, PUSH_TTL_SECONDS } from './preview';
 export type {
 	ChannelId,
 	DeliverJob,
+	DigestJob,
+	MailDigest,
+	MailHold,
 	Notice,
 	NoticeConnection,
 	NoticeInput,

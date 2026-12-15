@@ -9,12 +9,12 @@ import { asRetry } from './retry';
 /** The service steps the workers call. */
 export type NotifyDelivery = Pick<
 	Notify,
-	'planDelivery' | 'deliverPush' | 'deliverMail'
+	'planDelivery' | 'deliverPush' | 'deliverMail' | 'deliverDigest'
 >;
 
 /** A final outcome the workers saw: told so `refused` and `skipped` are not silent. */
 export interface NotifyJobOutcome {
-	readonly queue: 'push' | 'mail';
+	readonly queue: 'push' | 'mail' | 'digest';
 	readonly noticeId: string;
 	readonly subscriptionId?: string;
 	readonly outcome: DeliveryOutcome;
@@ -51,7 +51,7 @@ async function retrying<T>(step: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Starts the three workers. `notify-deliver` plans once and adds one
+ * Starts the three workers. `notify-deliver` sends a daily digest itself, or plans once and adds one
  * `notify-push` job per subscription and a `notify-mail` job when the plan
  * says so; the other two make one delivery each. A retryable failure throws,
  * so the queue retries that job alone; `sent`, `gone`, `refused` and `skipped`
@@ -66,9 +66,16 @@ export function startNotifyWorkers(
 	const workers = [
 		queues.deliver.work(
 			async ({ data }) => {
-				const { noticeId } = data;
+				const { noticeId, only } = data;
+				if (only === 'digest') {
+					if (!data.digest) return;
+					const { digest } = data;
+					const outcome = await retrying(() => notify.deliverDigest(digest));
+					safely(options.onOutcome, { queue: 'digest', noticeId, outcome });
+					return;
+				}
 				const plan = await retrying(() =>
-					notify.planDelivery(noticeId, { only: data.only }),
+					notify.planDelivery(noticeId, { only }),
 				);
 				if (!plan) return;
 				if (plan.push.length > 0) {

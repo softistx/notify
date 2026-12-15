@@ -96,7 +96,9 @@ const baseUrl = 'https://app.example'; // https origin: no path, query or creden
 ```
 
 A mailer that throws an error named `MailRefused` is final; any other throw is
-retried by the queue. The send carries the idempotency key `notice-<id>`.
+retried by the queue. The send carries the idempotency key `notice-<id>`, or
+`digest-<hash>` for a [daily digest](preferences.md#daily-mail-digest), where
+`render` is called with `kind: 'digest'`.
 
 ## 6. The service
 
@@ -187,6 +189,9 @@ const dispatcher = createInlineDispatcher({ clock: () => now });
 now = Date.parse('2030-01-16T07:00:00-05:00');
 await dispatcher.releaseDue(); // runs the jobs now due
 ```
+
+A digest job is delayed the same way, and the inline dispatcher keeps one per
+digest key, as a queue does.
 
 `dispatcher.jobs` lists every job seen and `dispatcher.pending` the held ones.
 It has no retry and no timers, so it stays in `/testing` and is not for

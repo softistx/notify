@@ -29,6 +29,9 @@ export const notifyNotices = defineCollection({
 		// Absent on a notice written before push holding existed.
 		pushHold: z.enum(['quiet', 'group']).nullable().optional(),
 		pushedWith: z.string().nullable().optional(),
+		// Absent on a notice written before the daily mail digest existed.
+		mailHold: z.enum(['digest']).nullable().optional(),
+		mailedWith: z.string().nullable().optional(),
 	}),
 	indexes: [
 		{
@@ -36,6 +39,18 @@ export const notifyNotices = defineCollection({
 			key: { iss: 1, sub: 1, pushHold: 1, type: 1 },
 			name: 'recipientHeld',
 			partialFilterExpression: { pushHold: { $type: 'string' } },
+		},
+		{
+			// The digest claims the recipient's unclaimed digest-held mails.
+			key: { iss: 1, sub: 1, mailHold: 1, createdAt: 1 },
+			name: 'recipientMailHeld',
+			partialFilterExpression: { mailHold: { $type: 'string' } },
+		},
+		{
+			// The notices a digest mail carried.
+			key: { iss: 1, sub: 1, mailedWith: 1 },
+			name: 'recipientMailedBy',
+			partialFilterExpression: { mailedWith: { $type: 'string' } },
 		},
 		{
 			// The group a lead notice carried.
@@ -78,6 +93,7 @@ export const notifyPreferences = defineCollection({
 		quietHours: z
 			.object({ start: z.string(), end: z.string(), timeZone: z.string() })
 			.optional(),
+		mailDigest: z.object({ hour: z.string(), timeZone: z.string() }).optional(),
 	}),
 	indexes: [],
 });

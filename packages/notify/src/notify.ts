@@ -108,6 +108,7 @@ export function createNotify<T extends string = string>(
 		store,
 		dispatcher: options.dispatcher,
 		push,
+		mail: Boolean(options.mail && baseUrl),
 		clock,
 		newId,
 	});
@@ -169,6 +170,7 @@ export function createNotify<T extends string = string>(
 		deliver: delivery.deliver,
 		deliverPush: delivery.deliverPush,
 		deliverMail: delivery.deliverMail,
+		deliverDigest: delivery.deliverDigest,
 	};
 }
 

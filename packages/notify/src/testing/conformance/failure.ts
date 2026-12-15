@@ -23,6 +23,9 @@ export const describeFailure = (
 				() => store.setQuietHours(ADA, null),
 				() => store.claimHeldPush(ADA, { hold: 'quiet', leadId: 'n' }),
 				() => store.listPushedWith(ADA, 'n'),
+				() => store.setMailDigest(ADA, null),
+				() => store.claimMailDigest(ADA, { leadKey: 'k', before: new Date() }),
+				() => store.listMailedWith(ADA, 'k'),
 			];
 			for (const call of calls) {
 				await expect(call()).rejects.toBeInstanceOf(StoreFailure);

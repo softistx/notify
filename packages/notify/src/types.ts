@@ -32,6 +32,30 @@ export interface Notice<T extends string = string> {
 	 * claimed. Absent or `null` until then. A held notice is pushed once.
 	 */
 	readonly pushedWith?: string | null;
+	/**
+	 * `digest` when its mail waits for the recipient's daily digest. Absent or
+	 * `null`: the mail was not held (sent at once, or no mail).
+	 */
+	readonly mailHold?: MailHold | null;
+	/**
+	 * The key of the digest mail that carried this notice, once a digest claimed
+	 * it. Absent or `null` until then. A held notice is mailed once.
+	 */
+	readonly mailedWith?: string | null;
+}
+
+/** Why a mail waits: the recipient's daily digest. */
+export type MailHold = 'digest';
+
+/**
+ * A recipient's daily mail digest: one mail at `hour`, in `timeZone`, listing
+ * the notices whose mail was held since the last one.
+ */
+export interface MailDigest {
+	/** `HH:MM`, 24 hours. */
+	readonly hour: string;
+	/** An IANA time zone (`America/Toronto`). */
+	readonly timeZone: string;
 }
 
 /** Why a push waits: the recipient's quiet hours or the type's grouping window. */
@@ -89,6 +113,8 @@ export interface StoredPreferences {
 	readonly seenUpTo: Date | null;
 	/** Absent or `null`: no quiet hours. */
 	readonly quietHours?: QuietHours | null;
+	/** Absent or `null`: mail goes out at once. */
+	readonly mailDigest?: MailDigest | null;
 }
 
 /** A notice as the in-app centre shows it. */
@@ -120,6 +146,25 @@ export interface DeliverJob {
 	 * for an immediate job.
 	 */
 	readonly notBefore?: number;
-	/** Delivers that channel only; absent, every channel the plan holds. */
-	readonly only?: 'push' | 'mail';
+	/**
+	 * Delivers that channel only; absent, every channel the plan holds. `digest`
+	 * runs a recipient's daily digest (`digest` then says which one) and
+	 * `noticeId` is the notice that scheduled it.
+	 */
+	readonly only?: 'push' | 'mail' | 'digest';
+	/** The digest an `only: 'digest'` job sends. */
+	readonly digest?: DigestJob;
+}
+
+/** What a daily digest job carries: its recipient, its idempotency key and its time. */
+export interface DigestJob {
+	readonly iss: string;
+	readonly sub: string;
+	/**
+	 * `digest-<hash>`: stable for one recipient, one local day and one digest
+	 * time, so the job id and the mail's idempotency key repeat on a retry.
+	 */
+	readonly key: string;
+	/** Epoch milliseconds of the digest time: the digest lists notices created before it. */
+	readonly at: number;
 }

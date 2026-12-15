@@ -65,6 +65,13 @@ subpath.
 | `notify-push` | `push-<hash of noticeId and subscriptionId>` | `deliverPush`. `sent`, `gone` (the core already deleted the subscription), `refused` and `skipped` complete the job. |
 | `notify-mail` | `mail-<noticeId>` | `deliverMail`. The mailer gets the idempotency key `notice-<id>`. |
 
+A notice whose push is held (quiet hours or a grouping window) adds a second
+job to `notify-deliver`: `hold-<id>`, payload `{ noticeId, only: 'push' }`,
+delayed until the release time (`notBefore`). The `notice-<id>` job of such a
+notice carries `only: 'mail'`: it plans the mail alone. At the release the job
+claims the recipient's held notices in the store and sends one push for them,
+see [Quiet hours and grouped pushes](preferences.md#quiet-hours-and-grouped-pushes).
+
 A job id that already exists keeps the first job, so adding a notice twice, or
 re-running the fan-out after a crash, never doubles a delivery. Finished jobs
 stay for a day or for the last 1,000,000 jobs of the queue, whichever trims

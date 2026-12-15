@@ -117,6 +117,18 @@ carries). Keep your `newId` short and free of braces. To send a notice again
 inside the window, remove its jobs (`queue.remove(id)`) or notify again (a new
 notice has a new id).
 
+## A push does not arrive: held or dropped
+
+A push is held on purpose when the recipient has quiet hours or the type has
+`push.groupWithinMs`. It is released at the end of the window by the delayed
+`hold-<id>` job: check `queue.get('hold-<id>')` is `delayed` and that a
+worker runs. At the release a notice read in the app meanwhile is dropped and
+the plan reports `skipped: nothing-to-push` when nothing is left. Several
+unread notices arrive as one grouped push with no preview. A dispatcher that
+ignores `notBefore` sends at once. With MongoDB, run `syncNoticeStore(db)`
+again at the deploy that adds this: it creates the two indexes the release
+reads.
+
 ## A notice was stored but nothing was delivered
 
 No worker is running for `notify-deliver`. `createRedisDispatcher` only adds

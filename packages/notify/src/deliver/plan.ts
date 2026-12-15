@@ -1,5 +1,6 @@
 import { pushInfo } from '../push-state';
 import { type DeliveryContext, load } from './context';
+import { claimHeld } from './held';
 
 /** What a notice goes to: the subscriptions to push to and whether to mail. */
 export interface DeliveryPlan {
@@ -16,17 +17,26 @@ export interface DeliveryPlan {
 export async function planDelivery(
 	context: DeliveryContext,
 	noticeId: string,
+	options: { readonly only?: 'push' | 'mail' | undefined } = {},
 ): Promise<DeliveryPlan | null> {
 	const loaded = await load(context, noticeId);
 	if (!loaded?.contact?.canReceive) return null;
 	const { push, mail, baseUrl, store } = context;
-	const { recipient, contact, on } = loaded;
+	const { notice, recipient, contact, on } = loaded;
 	const subscriptions =
-		push && pushInfo(push).available && on('push')
+		options.only !== 'mail' && push && pushInfo(push).available && on('push')
 			? await store.listSubscriptions(recipient)
 			: [];
+	// A held push is claimed once, here, before it fans out: a notice read in
+	// the meantime or carried by another push is not pushed again.
+	const held =
+		subscriptions.length > 0 && notice.pushHold
+			? (await claimHeld(context, notice)).length > 0
+			: true;
 	return {
-		push: subscriptions.map((subscription) => subscription.id),
-		mail: Boolean(mail && baseUrl && on('mail') && contact.email),
+		push: held ? subscriptions.map((subscription) => subscription.id) : [],
+		mail: Boolean(
+			options.only !== 'push' && mail && baseUrl && on('mail') && contact.email,
+		),
 	};
 }

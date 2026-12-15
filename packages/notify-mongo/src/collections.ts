@@ -26,8 +26,23 @@ export const notifyNotices = defineCollection({
 		readAt: at.nullable(),
 		createdAt: at,
 		seq: objectId(),
+		// Absent on a notice written before push holding existed.
+		pushHold: z.enum(['quiet', 'group']).nullable().optional(),
+		pushedWith: z.string().nullable().optional(),
 	}),
 	indexes: [
+		{
+			// The release of a held push claims the recipient's unclaimed held notices.
+			key: { iss: 1, sub: 1, pushHold: 1, type: 1 },
+			name: 'recipientHeld',
+			partialFilterExpression: { pushHold: { $type: 'string' } },
+		},
+		{
+			// The group a lead notice carried.
+			key: { iss: 1, sub: 1, pushedWith: 1 },
+			name: 'recipientCarriedBy',
+			partialFilterExpression: { pushedWith: { $type: 'string' } },
+		},
 		{
 			key: { iss: 1, sub: 1, createdAt: -1, seq: -1 },
 			name: 'recipientNewestFirst',
@@ -60,6 +75,9 @@ export const notifyPreferences = defineCollection({
 			.optional(),
 		showPreviews: z.boolean(),
 		seenUpTo: at.nullable().optional(),
+		quietHours: z
+			.object({ start: z.string(), end: z.string(), timeZone: z.string() })
+			.optional(),
 	}),
 	indexes: [],
 });

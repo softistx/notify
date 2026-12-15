@@ -2,7 +2,9 @@ import type {
 	ChannelId,
 	DeliverJob,
 	Notice,
+	PushHold,
 	PushSubscriptionRecord,
+	QuietHours,
 	Recipient,
 	StoredPreferences,
 } from './types';
@@ -53,6 +55,27 @@ export interface NoticeStore {
 		}[],
 	): Promise<void>;
 	setShowPreviews(recipient: Recipient, value: boolean): Promise<void>;
+	/** `null` clears the recipient's quiet hours. */
+	setQuietHours(recipient: Recipient, value: QuietHours | null): Promise<void>;
+	/**
+	 * Claims the recipient's held pushes for `leadId`, atomically: every notice
+	 * with the given `hold` (and `type`, when given) that is unread and not yet
+	 * claimed gets `pushedWith = leadId`. A notice is claimed by one lead only,
+	 * whatever the number of concurrent callers. Returns how many were claimed.
+	 */
+	claimHeldPush(
+		recipient: Recipient,
+		query: {
+			readonly hold: PushHold;
+			readonly type?: string | undefined;
+			readonly leadId: string;
+		},
+	): Promise<number>;
+	/** The notices claimed for `leadId`, oldest first. */
+	listPushedWith(
+		recipient: Recipient,
+		leadId: string,
+	): Promise<readonly Notice[]>;
 	/** Moves `seenUpTo` forward only; an older date changes nothing. */
 	advanceSeenUpTo(recipient: Recipient, upTo: Date): Promise<void>;
 
@@ -85,6 +108,7 @@ export interface NoticeStore {
 
 /** Hands a delivery job to a worker. Inline in tests; a queue in production. */
 export interface Dispatcher {
+	/** A job with `notBefore` must not run before it. */
 	enqueue(job: DeliverJob): Promise<void>;
 }
 
@@ -179,6 +203,12 @@ export interface RenderContext {
 	readonly channel: ChannelId;
 	/** False: render the generic form (no content, a link only). */
 	readonly preview: boolean;
+	/**
+	 * Set (2 or more) when the push stands for that many notices: `notice` is
+	 * the latest of them, `preview` is `false`, and the app words one generic
+	 * line for the group ("3 new notices").
+	 */
+	readonly count?: number;
 }
 
 export interface Rendering {

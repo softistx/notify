@@ -1,5 +1,9 @@
-export type { Catalogue, NoticeTypeDefinition } from './catalogue';
-export { defineNotices } from './catalogue';
+export type {
+	Catalogue,
+	NoticeTypeDefinition,
+	PushHoldOptions,
+} from './catalogue';
+export { defineNotices, MAX_GROUP_WINDOW_MS } from './catalogue';
 export type {
 	DeliveryOutcome,
 	DeliveryPlan,
@@ -36,8 +40,10 @@ export type {
 	Notice,
 	NoticeConnection,
 	NoticeInput,
+	PushHold,
 	PushSubscriptionJson,
 	PushSubscriptionRecord,
+	QuietHours,
 	Recipient,
 	RenderedNotice,
 	StoredPreferences,

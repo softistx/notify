@@ -98,6 +98,7 @@ export function createNotify<T extends string = string>(
 		catalogue,
 		store,
 		dispatcher: options.dispatcher,
+		push,
 		clock,
 		newId,
 	});

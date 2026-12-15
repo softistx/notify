@@ -7,7 +7,13 @@ import { run } from './translate';
 
 type NoticeMethods = Pick<
 	NoticeStore,
-	'insertNotice' | 'getNotice' | 'listNotices' | 'countUnread' | 'markRead'
+	| 'insertNotice'
+	| 'getNotice'
+	| 'listNotices'
+	| 'countUnread'
+	| 'markRead'
+	| 'claimHeldPush'
+	| 'listPushedWith'
 >;
 
 /**
@@ -94,6 +100,39 @@ export function noticeMethods(
 					{ $set: { readAt: at } },
 				);
 				return outcome.modifiedCount;
+			}),
+
+		claimHeldPush: (recipient, { hold, type, leadId }) =>
+			run('claimHeldPush', async () => {
+				// One conditional write: a notice is claimed by one lead only, and a
+				// notice read in the app meanwhile is left out.
+				const outcome = await collection.updateMany(
+					{
+						iss: recipient.iss,
+						sub: recipient.sub,
+						pushHold: hold,
+						pushedWith: null,
+						readAt: null,
+						...(type === undefined ? {} : { type }),
+						...where(partition),
+					},
+					{ $set: { pushedWith: leadId } },
+				);
+				return outcome.modifiedCount;
+			}),
+
+		listPushedWith: (recipient, leadId) =>
+			run('listPushedWith', async () => {
+				const rows = await collection
+					.find({
+						iss: recipient.iss,
+						sub: recipient.sub,
+						pushedWith: leadId,
+						...where(partition),
+					})
+					.sort({ createdAt: 1, seq: 1 })
+					.toArray();
+				return rows.map((row) => toNotice(partition, row));
 			}),
 	};
 }

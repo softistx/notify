@@ -9,19 +9,45 @@ import type {
 } from '../ports';
 import type { DeliverJob } from '../types';
 
-/** Runs the handler as soon as a job is enqueued: no queue, for specs. */
-export function createInlineDispatcher(): Dispatcher & {
+/**
+ * Runs the handler as soon as a job is enqueued: no queue, for specs. A job
+ * with `notBefore` in the future waits in `pending` until `releaseDue()` finds
+ * it due on the `clock` (the real one by default; pass your own to move time).
+ */
+export function createInlineDispatcher(
+	options: { clock?: () => Date } = {},
+): Dispatcher & {
 	/** Set it to the service's `deliver`. */
 	handler: ((job: DeliverJob) => Promise<unknown>) | undefined;
+	/** Every job enqueued, in order, held ones included. */
 	readonly jobs: DeliverJob[];
+	/** The jobs still waiting for their `notBefore`. */
+	readonly pending: DeliverJob[];
+	/** Runs the pending jobs that are due now, oldest first; returns how many ran. */
+	releaseDue(): Promise<number>;
 } {
+	const clock = options.clock ?? (() => new Date());
 	const jobs: DeliverJob[] = [];
+	const pending: DeliverJob[] = [];
+	const isDue = (job: DeliverJob) =>
+		job.notBefore === undefined || job.notBefore <= clock().getTime();
 	const dispatcher = {
 		handler: undefined as ((job: DeliverJob) => Promise<unknown>) | undefined,
 		jobs,
+		pending,
 		async enqueue(job: DeliverJob) {
 			jobs.push(job);
+			if (!isDue(job)) {
+				pending.push(job);
+				return;
+			}
 			await dispatcher.handler?.(job);
+		},
+		async releaseDue() {
+			const due = pending.filter(isDue);
+			for (const job of due) pending.splice(pending.indexOf(job), 1);
+			for (const job of due) await dispatcher.handler?.(job);
+			return due.length;
 		},
 	};
 	return dispatcher;

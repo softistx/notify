@@ -21,6 +21,33 @@ export interface Notice<T extends string = string> {
 	readonly inApp: boolean;
 	readonly readAt: Date | null;
 	readonly createdAt: Date;
+	/**
+	 * Why its push was held when it was recorded: `quiet` (the recipient's quiet
+	 * hours) or `group` (the type's grouping window). Absent or `null`: the push
+	 * was not held.
+	 */
+	readonly pushHold?: PushHold | null;
+	/**
+	 * The id of the notice whose push carried this one, once a held push was
+	 * claimed. Absent or `null` until then. A held notice is pushed once.
+	 */
+	readonly pushedWith?: string | null;
+}
+
+/** Why a push waits: the recipient's quiet hours or the type's grouping window. */
+export type PushHold = 'quiet' | 'group';
+
+/**
+ * A daily window in which pushes are held, in the recipient's time zone. It may
+ * cross midnight (`21:00` to `07:00`). `start` is inside it, `end` is not.
+ */
+export interface QuietHours {
+	/** `HH:MM`, 24 hours. */
+	readonly start: string;
+	/** `HH:MM`, 24 hours; not equal to `start`. */
+	readonly end: string;
+	/** An IANA time zone (`America/Toronto`). */
+	readonly timeZone: string;
 }
 
 /** What the app hands to `notify`. */
@@ -60,6 +87,8 @@ export interface StoredPreferences {
 	>;
 	readonly showPreviews: boolean;
 	readonly seenUpTo: Date | null;
+	/** Absent or `null`: no quiet hours. */
+	readonly quietHours?: QuietHours | null;
 }
 
 /** A notice as the in-app centre shows it. */
@@ -86,4 +115,11 @@ export interface NoticeConnection<T extends string = string> {
 /** What the delivery job carries. */
 export interface DeliverJob {
 	readonly noticeId: string;
+	/**
+	 * Epoch milliseconds: the dispatcher must not run the job before it. Absent
+	 * for an immediate job.
+	 */
+	readonly notBefore?: number;
+	/** Delivers that channel only; absent, every channel the plan holds. */
+	readonly only?: 'push' | 'mail';
 }

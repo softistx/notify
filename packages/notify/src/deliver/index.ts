@@ -30,7 +30,7 @@ async function deliver(
 	context: DeliveryContext,
 	job: DeliverJob,
 ): Promise<DeliveryReport> {
-	const plan = await planDelivery(context, job.noticeId);
+	const plan = await planDelivery(context, job.noticeId, { only: job.only });
 	if (!plan) return { noticeId: job.noticeId, push: [], mail: null };
 	let retry: unknown;
 	const attempt = async (run: () => Promise<DeliveryOutcome>) => {
@@ -57,7 +57,10 @@ async function deliver(
 /** The delivery steps bound to one context. */
 export function createDelivery(context: DeliveryContext) {
 	return {
-		planDelivery: (noticeId: string) => planDelivery(context, noticeId),
+		planDelivery: (
+			noticeId: string,
+			options?: { readonly only?: 'push' | 'mail' | undefined },
+		) => planDelivery(context, noticeId, options),
 		deliver: (job: DeliverJob) => deliver(context, job),
 		deliverPush: (noticeId: string, subscriptionId: string) =>
 			deliverPush(context, noticeId, subscriptionId),

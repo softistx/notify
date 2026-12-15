@@ -6,7 +6,11 @@ import { run } from './translate';
 
 type PreferenceMethods = Pick<
 	NoticeStore,
-	'getPreferences' | 'setOverrides' | 'setShowPreviews' | 'advanceSeenUpTo'
+	| 'getPreferences'
+	| 'setOverrides'
+	| 'setShowPreviews'
+	| 'advanceSeenUpTo'
+	| 'setQuietHours'
 >;
 
 export function preferenceMethods(
@@ -70,6 +74,27 @@ export function preferenceMethods(
 				await collection.updateOne(
 					filter,
 					{ $set: { showPreviews: value }, $setOnInsert: onInsert },
+					{ upsert: true },
+				);
+			}),
+
+		setQuietHours: (recipient, quietHours) =>
+			run('setQuietHours', async () => {
+				const { filter, onInsert } = target(recipient, { showPreviews: false });
+				await collection.updateOne(
+					filter,
+					quietHours === null
+						? { $unset: { quietHours: '' }, $setOnInsert: onInsert }
+						: {
+								$set: {
+									quietHours: {
+										start: quietHours.start,
+										end: quietHours.end,
+										timeZone: quietHours.timeZone,
+									},
+								},
+								$setOnInsert: onInsert,
+							},
 					{ upsert: true },
 				);
 			}),

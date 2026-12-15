@@ -1,5 +1,15 @@
 # @softistx/notify
 
+## 0.2.0
+
+### Minor Changes
+
+- [#33](https://github.com/softistx/notify/pull/33) [`53120c8`](https://github.com/softistx/notify/commit/53120c8d7d6736fd0910a6b064e36c6e60416861) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Add an optional `allowChannel` port to `createNotify` for organisation-level switches. It is asked at delivery time for push and mail (never in-app) in `planDelivery`, `deliverPush` and `deliverMail`; `false` skips the channel with the reason `channel-gated`, and a throw fails closed with a new `channel-gate-failed` warning. `preferences.get` gains `disabledBy` (`{ [type]: { push?, mail? } }` with `'organisation'`) so a UI can grey a channel out, while the user's own choice stays stored. Without the port nothing changes. New types: `AllowChannel`, `ChannelGateInput`, `GatedChannel`, `DisabledBy`.
+
+- [#34](https://github.com/softistx/notify/pull/34) [`ce96952`](https://github.com/softistx/notify/commit/ce96952fd007ad212ae57229b2545769749139d7) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Daily mail digest. A recipient sets `mailDigest` (`{ hour: 'HH:MM', timeZone }`, or `null` for mail at once) through `preferences.update`, read back by `preferences.get`; a type declares `mail: { immediate: true }` to stay mailed at once. A notice whose mail would go out is held (`mailHold: 'digest'`) and a delayed job at the next digest time (DST-safe) claims every held, not yet mailed notice, read or not, re-checks `allowChannel` per notice, and sends one mail with the idempotency key `digest-<hash>` through your `render` (`RenderContext` gains `kind` and `notices`). A notice is never mailed twice; in-app and push are unaffected. `DeliverJob` gains `only: 'digest'` and `digest`, the Redis adapter schedules `digest-<hash>` jobs and reports `queue: 'digest'` outcomes, and the inline dispatcher dedupes them. `NoticeStore` gains `setMailDigest`, `claimMailDigest` and `listMailedWith`; `Notice` gains `mailHold` and `mailedWith`. In `@softistx/notify-mongo`, re-run `syncNoticeStore` to create the two new indexes.
+
+- [#32](https://github.com/softistx/notify/pull/32) [`90f62a4`](https://github.com/softistx/notify/commit/90f62a486074978cd74f67566fa22868d9dcb943) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Hold and group push deliveries. A recipient sets `quietHours` (`{ start, end, timeZone }`) through `preferences.update`, read back by `preferences.get`; a type declares `push: { groupWithinMs, ignoreQuietHours }`. A push due inside quiet hours or an open grouping window is held and released as one push (a grouped one, with `RenderContext.count` and no preview, when several notices are still unread); in-app and mail are never held. The dispatcher job gains `notBefore` and `only`, the Redis adapter releases through a delayed `hold-<id>` job, and `createInlineDispatcher({ clock })` gains `releaseDue()`. `NoticeStore` gains `setQuietHours`, `claimHeldPush` and `listPushedWith`; `Notice` gains `pushHold` and `pushedWith`. In `@softistx/notify-mongo`, re-run `syncNoticeStore` to create the two new indexes.
+
 ## 0.1.0
 
 ### Minor Changes

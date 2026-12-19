@@ -68,7 +68,7 @@ async function optionalPeersOf({
  * `devDependencies` range. Left to Bun, the probe would take the newest
  * version the packages' `^6.0.3 || ^7.0.0` peer allows, so the fixture emit
  * (`emit.ts`) would run whatever the peer allows rather than the workspace's
- * own. With the root's range it runs 7 (`~7.0.2`) in every job. Empty
+ * own. With the root's range it runs 7 (`~7.1.2`) in every job. Empty
  * when the root names no `typescript`.
  */
 export function workspaceTypeScript(

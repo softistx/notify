@@ -34,7 +34,7 @@
     },
     "packages/notify-mongo": {
       "name": "@softistx/notify-mongo",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "devDependencies": {
         "@softistx/mongo": "^0.36.0",
         "@softistx/notify": "workspace:^",

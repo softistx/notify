@@ -1,5 +1,14 @@
 # @softistx/notify-mongo
 
+## 0.3.0
+
+### Minor Changes
+
+- [#38](https://github.com/softistx/notify/pull/38) [`a7ceaaf`](https://github.com/softistx/notify/commit/a7ceaaf655e229441b155466176ce6301b4424a1) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Support the MongoDB Node driver 8: the `mongodb` peer is now `>=7.0.0 <9`, and
+  driver 7 keeps working. Driver 8 needs `@softistx/mongo` 0.36.0 or later. On
+  driver 8, a `bson` 7 value inside a notice's `data` is rejected
+  (`BSONVersionError`), so import `ObjectId` and the like from `mongodb`.
+
 ## 0.2.0
 
 ### Minor Changes

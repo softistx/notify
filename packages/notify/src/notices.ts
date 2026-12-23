@@ -51,6 +51,16 @@ export function createNotices(options: {
 				!definition.mail?.immediate
 					? stored.mailDigest
 					: null;
+			// Otherwise a type with a mail window holds it until the window closes.
+			const window =
+				canMail && on('mail') && !digest
+					? definition.mail?.groupWithinMs
+					: undefined;
+			const mailHold = digest
+				? 'digest'
+				: window !== undefined
+					? 'group'
+					: null;
 			const notice: Notice = {
 				id: newId(),
 				iss: recipient.iss,
@@ -63,13 +73,13 @@ export function createNotices(options: {
 				createdAt: clock(),
 				pushHold: held?.hold ?? null,
 				pushedWith: null,
-				...(digest && { mailHold: 'digest' as const, mailedWith: null }),
+				...(mailHold && { mailHold, mailedWith: null }),
 			};
 			await store.insertNotice(notice);
 			if (held) {
 				// Mail and in-app are never held: the notice's own job carries mail
 				// now, and a second job carries the push when the hold ends.
-				if (on('mail') && !digest) {
+				if (on('mail') && !mailHold) {
 					await dispatcher.enqueue({ noticeId: notice.id, only: 'mail' });
 				}
 				await dispatcher.enqueue({
@@ -79,6 +89,15 @@ export function createNotices(options: {
 				});
 			} else {
 				await dispatcher.enqueue({ noticeId: notice.id });
+			}
+			if (window !== undefined) {
+				// Every held notice schedules its own close; only the one the window
+				// is due for sends, so a lost job is taken over by the next one.
+				await dispatcher.enqueue({
+					noticeId: notice.id,
+					only: 'mail-window',
+					notBefore: notice.createdAt.getTime() + window,
+				});
 			}
 			if (digest) {
 				// One job per recipient, day and digest time: the id is idempotent, so

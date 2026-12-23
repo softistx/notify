@@ -125,6 +125,47 @@ The inline test dispatcher honours `notBefore`, see the
 
 An app-wide default window is not offered: a user could not opt out of it.
 
+## Grouped mail
+
+A type with `mail: { groupWithinMs }` does not mail each notice at once:
+
+```ts
+defineNotices({
+	types: {
+		comment: {
+			defaults: { mail: true },
+			mail: { groupWithinMs: 15 * 60_000 }, // 1 ms to 24 h
+		},
+	},
+});
+```
+
+The first notice whose mail is due opens one window per recipient. Every type
+with a mail window shares it, and the type of that first notice gives the delay:
+a type with a shorter window that joins later does not shorten it. When the
+window closes, the held notices that are still unread and still allowed (the
+recipient's mail choice and the `allowChannel` gate, both asked again at that
+time) go out:
+
+- several as **one** mail, rendered as the [daily digest](#daily-mail-digest)
+  is (`kind: 'digest'`, the same preview rule, at most the newest 50);
+- one as its normal mail;
+- none as no mail.
+
+A recipient with a `mailDigest` keeps the daily digest, and the window does not
+apply. `mail: { immediate: true }` mails at once; a type cannot have both (a
+`TypeError` when the catalogue is defined). In-app and push are unaffected.
+
+The claim of a window is atomic, so a notice is mailed once. A retryable failure
+is retried with the same notices and the same idempotency key
+(`window-<noticeId>`). A recipient who cannot be mailed when the window closes
+(no verified address, `canReceive: false`) gets no mail for those notices, as
+for an immediate mail.
+
+The store keeps `mailHold: 'group'` and `mailedWith` on the notice. With
+MongoDB, run `syncNoticeStore` at the deploy before you use `groupWithinMs`:
+the collection's validator changed.
+
 ## Daily mail digest
 
 By default every notice is mailed at once. A recipient can ask for one mail a

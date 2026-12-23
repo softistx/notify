@@ -7,6 +7,7 @@ import {
 } from './context';
 import { deliverDigest } from './digest';
 import { deliverMail } from './mail';
+import { deliverMailWindow } from './mail-window';
 import { planDelivery } from './plan';
 import { deliverPush } from './push';
 
@@ -34,6 +35,10 @@ async function deliver(
 	if (job.only === 'digest') {
 		if (!job.digest) return { noticeId: job.noticeId, push: [], mail: null };
 		const outcome = await deliverDigest(context, job.digest);
+		return { noticeId: job.noticeId, push: [], mail: outcome };
+	}
+	if (job.only === 'mail-window') {
+		const outcome = await deliverMailWindow(context, job.noticeId);
 		return { noticeId: job.noticeId, push: [], mail: outcome };
 	}
 	const plan = await planDelivery(context, job.noticeId, { only: job.only });
@@ -72,6 +77,8 @@ export function createDelivery(context: DeliveryContext) {
 			deliverPush(context, noticeId, subscriptionId),
 		deliverMail: (noticeId: string) => deliverMail(context, noticeId),
 		deliverDigest: (digest: DigestJob) => deliverDigest(context, digest),
+		deliverMailWindow: (noticeId: string) =>
+			deliverMailWindow(context, noticeId),
 	};
 }
 

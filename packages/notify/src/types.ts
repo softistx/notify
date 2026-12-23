@@ -33,19 +33,21 @@ export interface Notice<T extends string = string> {
 	 */
 	readonly pushedWith?: string | null;
 	/**
-	 * `digest` when its mail waits for the recipient's daily digest. Absent or
-	 * `null`: the mail was not held (sent at once, or no mail).
+	 * `digest` when its mail waits for the recipient's daily digest, `group` when
+	 * it waits for a mail window to close. Absent or `null`: the mail was not
+	 * held (sent at once, or no mail).
 	 */
 	readonly mailHold?: MailHold | null;
 	/**
-	 * The key of the digest mail that carried this notice, once a digest claimed
-	 * it. Absent or `null` until then. A held notice is mailed once.
+	 * The key of the digest mail, or the id of the notice whose job closed the
+	 * mail window, that claimed this notice. Absent or `null` until then. A held
+	 * notice is mailed once.
 	 */
 	readonly mailedWith?: string | null;
 }
 
-/** Why a mail waits: the recipient's daily digest. */
-export type MailHold = 'digest';
+/** Why a mail waits: the recipient's daily digest, or a type's mail window. */
+export type MailHold = 'digest' | 'group';
 
 /**
  * A recipient's daily mail digest: one mail at `hour`, in `timeZone`, listing
@@ -149,9 +151,11 @@ export interface DeliverJob {
 	/**
 	 * Delivers that channel only; absent, every channel the plan holds. `digest`
 	 * runs a recipient's daily digest (`digest` then says which one) and
-	 * `noticeId` is the notice that scheduled it.
+	 * `noticeId` is the notice that scheduled it. `mail-window` closes the
+	 * recipient's mail window if it is due; `noticeId` is the notice that
+	 * scheduled it.
 	 */
-	readonly only?: 'push' | 'mail' | 'digest';
+	readonly only?: 'push' | 'mail' | 'digest' | 'mail-window';
 	/** The digest an `only: 'digest'` job sends. */
 	readonly digest?: DigestJob;
 }

@@ -90,7 +90,22 @@ export interface NoticeStore {
 		recipient: Recipient,
 		query: { readonly leadKey: string; readonly before: Date },
 	): Promise<number>;
-	/** The notices claimed for `leadKey`, oldest first. */
+	/**
+	 * The recipient's oldest notice with `mailHold = 'group'` not yet claimed
+	 * (read or not), or `null`: the one that opened the mail window.
+	 */
+	findHeldMail(recipient: Recipient): Promise<Notice | null>;
+	/**
+	 * Claims every notice of the recipient with `mailHold = 'group'` not yet
+	 * claimed (read or not): each gets `mailedWith = leadId`. A notice is claimed
+	 * once, whatever the number of concurrent callers. Returns how many were
+	 * claimed.
+	 */
+	claimHeldMail(
+		recipient: Recipient,
+		query: { readonly leadId: string },
+	): Promise<number>;
+	/** The notices claimed for `leadKey` (a digest key or a window's lead id), oldest first. */
 	listMailedWith(
 		recipient: Recipient,
 		leadKey: string,

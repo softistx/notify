@@ -41,7 +41,7 @@ export async function planDelivery(
 			: true;
 	return {
 		push: held ? subscriptions.map((subscription) => subscription.id) : [],
-		// A notice whose mail waits for the daily digest is mailed by the digest.
+		// A held mail goes out with the daily digest or when its window closes.
 		mail: Boolean(
 			options.only !== 'push' &&
 				!notice.mailHold &&

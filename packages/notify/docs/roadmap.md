@@ -22,6 +22,10 @@ Nothing in progress.
 
 ## Shipped
 
+### Grouped mail
+
+A type with `mail: { groupWithinMs }` mails once per window: the first notice opens a recipient's window, and the notices still unread at its close go out as one summary (or as the normal mail when a single one is left). A daily digest and `mail: { immediate: true }` take precedence.
+
 ### Daily mail digest
 
 A recipient's `mailDigest` (`{ hour, timeZone }`, DST-safe) turns their mail into one mail a day listing the notices held since the last one; a type with `mail: { immediate: true }` is still mailed at once. In-app and push are unaffected. Redis sends it from one delayed job per recipient and day; the MongoDB store claims the notices atomically, so none is mailed twice.

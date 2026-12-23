@@ -72,6 +72,13 @@ notice carries `only: 'mail'`: it plans the mail alone. At the release the job
 claims the recipient's held notices in the store and sends one push for them,
 see [Quiet hours and grouped pushes](preferences.md#quiet-hours-and-grouped-pushes).
 
+A type with `mail: { groupWithinMs }` adds one job to `notify-deliver` per held
+notice: `window-<noticeId>`, payload `{ noticeId, only: 'mail-window' }`,
+delayed by the window. The job of the notice that opened the window claims every
+held notice and sends the mail; the others find nothing and complete. Its
+outcome is reported with `queue: 'mail-window'`. See
+[Grouped mail](preferences.md#grouped-mail).
+
 A recipient with a daily mail digest adds one more job to `notify-deliver` per
 digest time: `digest-<hash>`, payload `{ noticeId, only: 'digest', digest }`,
 delayed until the digest time. The hash covers the recipient, the local date

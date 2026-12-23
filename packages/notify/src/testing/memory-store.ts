@@ -35,6 +35,8 @@ type NoticeMethods = Pick<
 	| 'claimHeldPush'
 	| 'listPushedWith'
 	| 'claimMailDigest'
+	| 'findHeldMail'
+	| 'claimHeldMail'
 	| 'listMailedWith'
 >;
 
@@ -135,6 +137,33 @@ function noticeMethods(notices: Notice[]): NoticeMethods {
 					return;
 				}
 				notices[index] = { ...notice, mailedWith: leadKey };
+				claimed += 1;
+			});
+			return claimed;
+		},
+		async findHeldMail(recipient) {
+			// Insertion order breaks a tie: `sort` is stable.
+			const [opener] = notices
+				.filter(
+					(notice) =>
+						owns(recipient, notice) &&
+						notice.mailHold === 'group' &&
+						(notice.mailedWith ?? null) === null,
+				)
+				.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+			return opener ?? null;
+		},
+		async claimHeldMail(recipient, { leadId }) {
+			let claimed = 0;
+			notices.forEach((notice, index) => {
+				if (
+					!owns(recipient, notice) ||
+					notice.mailHold !== 'group' ||
+					(notice.mailedWith ?? null) !== null
+				) {
+					return;
+				}
+				notices[index] = { ...notice, mailedWith: leadId };
 				claimed += 1;
 			});
 			return claimed;

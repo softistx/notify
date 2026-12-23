@@ -26,6 +26,8 @@ export const describeFailure = (
 				() => store.setMailDigest(ADA, null),
 				() => store.claimMailDigest(ADA, { leadKey: 'k', before: new Date() }),
 				() => store.listMailedWith(ADA, 'k'),
+				() => store.findHeldMail(ADA),
+				() => store.claimHeldMail(ADA, { leadId: 'n' }),
 			];
 			for (const call of calls) {
 				await expect(call()).rejects.toBeInstanceOf(StoreFailure);

@@ -138,6 +138,17 @@ ignores `notBefore` sends at once. With MongoDB, run `syncNoticeStore(db)`
 again at the deploy that adds this: it creates the two indexes the release
 reads.
 
+## A mail does not arrive: held for a mail window
+
+A type with `mail: { groupWithinMs }` waits for the end of the recipient's window
+on purpose (`mailHold: 'group'`; the mail step reports `skipped: window-held`).
+It is sent by the delayed `window-<noticeId>` job of the notice that opened the
+window: check that job is `delayed` and a worker runs. Notices read before the
+window closes are left out.
+
+If `syncNoticeStore` was not run since you upgraded `@softistx/notify-mongo`,
+storing such a notice fails on the collection's validator (`StoreFailure`).
+
 ## A mail does not arrive: held for the digest
 
 When the recipient has `mailDigest`, the mail of a notice waits for the digest

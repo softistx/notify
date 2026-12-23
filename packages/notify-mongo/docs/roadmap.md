@@ -18,6 +18,10 @@ Nothing yet.
 
 ## Shipped
 
+### MongoDB Node driver 8
+
+The `mongodb` peer is `>=7.0.0 <9`, so driver 7 and driver 8 both work. Driver 8 needs `@softistx/mongo` 0.36.0 or later.
+
 ### Daily mail digest
 
 `mailDigest` in the preferences document, `mailHold` and `mailedWith` on a notice (optional, so older documents stay valid), the atomic claim of a digest's notices, and two partial indexes (`recipientMailHeld`, `recipientMailedBy`). Re-run `syncNoticeStore` at the deploy.

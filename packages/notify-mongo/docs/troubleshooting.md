@@ -12,6 +12,14 @@ Any driver error: a lost connection, a server selection timeout, a failed write.
 
 The collection's `$jsonSchema` validator refused a document, which means the adapter and the deployed validator disagree (an old `syncNoticeStore` run). Run `syncNoticeStore(db)` again after upgrading the package.
 
+## `StoreFailure` with `BSONVersionError: Unsupported BSON version, bson types must be from bson 8.x.x`
+
+On `mongodb` 8, a BSON value made by a `bson` 7 reached a write, usually an `ObjectId` or another BSON type inside a notice's `data`. Import BSON types from `mongodb`, not from a `bson` installed on its own, and keep one copy of the driver in the tree (`bun why bson` finds the other).
+
+```ts
+import { ObjectId } from 'mongodb'; // not from 'bson'
+```
+
 ## A held push is released late, or the claim is slow
 
 A held push (quiet hours, a grouping window) claims the recipient's notices

@@ -8,7 +8,7 @@ The MongoDB store for [`@softistx/notify`](../notify/README.md): the core's `Not
 bun add @softistx/notify-mongo @softistx/notify @softistx/mongo mongodb zod
 ```
 
-`@softistx/notify`, `@softistx/mongo`, `mongodb` (>=7) and `zod` (>=4.6.5) are peers: your application decides their versions, and there is one copy of each at run time. The store defines no error class; a failure is the core's own `StoreFailure`.
+`@softistx/notify`, `@softistx/mongo`, `mongodb` (`>=7.0.0 <9`: driver 7 and driver 8) and `zod` (>=4.6.5) are peers: your application decides their versions, and there is one copy of each at run time. Driver 8 needs `@softistx/mongo` 0.36.0 or later, and Node.js 22.24 or later where the code runs on Node. The store defines no error class; a failure is the core's own `StoreFailure`.
 
 ## Usage
 

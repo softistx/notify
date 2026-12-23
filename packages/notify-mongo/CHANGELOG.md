@@ -1,5 +1,18 @@
 # @softistx/notify-mongo
 
+## 0.4.0
+
+### Minor Changes
+
+- [#42](https://github.com/softistx/notify/pull/42) [`bbbf34e`](https://github.com/softistx/notify/commit/bbbf34e8d84e7563730b95c084555b379a718f23) Thanks [@SteveGT96](https://github.com/SteveGT96)! - The store holds and claims a mail window's notices (`mailHold: 'group'`, `findHeldMail`, `claimHeldMail`), for `@softistx/notify`'s `mail.groupWithinMs`. The notice validator changed: run `syncNoticeStore` at the deploy. No data migration.
+
+- [#42](https://github.com/softistx/notify/pull/42) [`bbbf34e`](https://github.com/softistx/notify/commit/bbbf34e8d84e7563730b95c084555b379a718f23) Thanks [@SteveGT96](https://github.com/SteveGT96)! - A preferences document no longer stores `showPreviews: false` when another preference is set: the field stays absent until the recipient chooses. The validator now allows that, so run `syncNoticeStore` before this version starts writing; without it, a recipient's first preference is refused. No data migration: a `false` stored by an earlier version still counts as a choice.
+
+### Patch Changes
+
+- Updated dependencies [[`bbbf34e`](https://github.com/softistx/notify/commit/bbbf34e8d84e7563730b95c084555b379a718f23), [`bbbf34e`](https://github.com/softistx/notify/commit/bbbf34e8d84e7563730b95c084555b379a718f23)]:
+  - @softistx/notify@0.3.0
+
 ## 0.3.0
 
 ### Minor Changes

@@ -18,6 +18,10 @@ Nothing yet.
 
 ## Shipped
 
+### Grouped mail
+
+`mailHold: 'group'` on a notice and the atomic claim of a mail window (`findHeldMail`, `claimHeldMail`), served by the existing `recipientMailHeld` index. The validator changed: re-run `syncNoticeStore` at the deploy.
+
 ### MongoDB Node driver 8
 
 The `mongodb` peer is `>=7.0.0 <9`, so driver 7 and driver 8 both work. Driver 8 needs `@softistx/mongo` 0.36.0 or later.

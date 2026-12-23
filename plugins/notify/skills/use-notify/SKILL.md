@@ -58,7 +58,8 @@ baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
 - **Refuse bad endpoints.** Pass `checkEndpoint: (e) => checkEndpoint(e,
   { allowedHosts })` with `@softistx/push`'s `checkEndpoint`.
 - **Preview rule.** A notice shows its content on push and mail only when the
-  user turned previews on and the type is not `sensitive`; otherwise `render`
+  user turned previews on (or never chose and `defineNotices` has
+  `showPreviews: true`) and the type is not `sensitive`; otherwise `render`
   gets `preview: false` and must word a generic notice.
 - **An organisation-level switch is `allowChannel`.** An optional port asked at
   delivery time for push and mail, never in-app; `false` skips the channel,
@@ -77,8 +78,9 @@ baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
 - **App wiring end to end** (catalogue, store, queues, key file, mail,
   service, workers): `@softistx/notify`'s `docs/guide/wiring.md`.
 - **Preferences, sensitive types and locked channels, quiet hours and
-  grouped pushes, daily mail digest** (`quietHours`, `push.groupWithinMs`,
-  `mailDigest`, `mail: { immediate }`; a MongoDB deploy
+  grouped pushes, daily mail digest, grouped mail** (`quietHours`,
+  `push.groupWithinMs`, `mailDigest`, `mail: { immediate }`,
+  `mail: { groupWithinMs }`; a MongoDB deploy
   re-runs `syncNoticeStore`): its `docs/guide/preferences.md`. **Key rotation:** `docs/guide/key-rotation.md`
   (`push-keys generate|rotate|prune|public`, `loadVapidKeyFile`).
 - **Background delivery:** `docs/guide/redis.md` (`createRedisDispatcher`,

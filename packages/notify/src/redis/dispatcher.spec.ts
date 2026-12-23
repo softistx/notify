@@ -45,6 +45,19 @@ describe('createRedisDispatcher', () => {
 		expect(waiting.map((job) => job.id)).toEqual(['notice-n1']);
 	});
 
+	test('a mail window job is delayed until notBefore and has its own id', async () => {
+		const dispatcher = createRedisDispatcher(redis.queues);
+		const notBefore = Date.now() + 60_000;
+		await dispatcher.enqueue({
+			noticeId: 'n1',
+			only: 'mail-window',
+			notBefore,
+		});
+		const held = await redis.queues.deliver.get('window-n1');
+		expect(held?.data).toEqual({ noticeId: 'n1', only: 'mail-window' });
+		expect(held?.state).toBe('delayed');
+	});
+
 	test('a digest job is delayed, carries its payload and has the digest key as id', async () => {
 		const dispatcher = createRedisDispatcher(redis.queues);
 		const at = Date.now() + 3_600_000;

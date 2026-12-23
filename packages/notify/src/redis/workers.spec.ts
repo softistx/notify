@@ -150,4 +150,31 @@ describe('startNotifyWorkers', () => {
 		expect(outcomes[0]).toMatchObject({ queue: 'digest', noticeId: 'n1' });
 		await q.stopAll();
 	});
+
+	test('a mail window job calls deliverMailWindow and reports it', async () => {
+		const q = await makeQueued(redis.queues, { subscriptions: 0 });
+		const closed: string[] = [];
+		const outcomes: NotifyJobOutcome[] = [];
+		q.start(
+			{ onOutcome: (outcome) => outcomes.push(outcome) },
+			{
+				...q.notify,
+				deliverMailWindow: async (noticeId) => {
+					closed.push(noticeId);
+					return { status: 'sent' };
+				},
+			},
+		);
+		await createRedisDispatcher(redis.queues).enqueue({
+			noticeId: 'n1',
+			only: 'mail-window',
+		});
+		await until(() => outcomes.length === 1);
+		expect(closed).toEqual(['n1']);
+		expect(outcomes[0]).toMatchObject({
+			queue: 'mail-window',
+			noticeId: 'n1',
+		});
+		await q.stopAll();
+	});
 });

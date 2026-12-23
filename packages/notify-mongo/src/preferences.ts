@@ -18,18 +18,14 @@ export function preferenceMethods(
 	collection: PreferenceCollection,
 	partition: Partition,
 ): PreferenceMethods {
-	/** The upsert's key and the fields only an insert sets. `$setOnInsert` never names a field the same update writes. */
-	const target = (
-		recipient: { iss: string; sub: string },
-		defaults: { showPreviews?: false },
-	) => ({
+	/** The upsert's key and the fields only an insert sets; never a preference, which stays absent until it is chosen. */
+	const target = (recipient: { iss: string; sub: string }) => ({
 		filter: {
 			_id: keyOf(partition, JSON.stringify([recipient.iss, recipient.sub])),
 		},
 		onInsert: {
 			iss: recipient.iss,
 			sub: recipient.sub,
-			...defaults,
 			...where(partition),
 		},
 	});
@@ -57,7 +53,7 @@ export function preferenceMethods(
 					if (value === null) $unset[path] = '';
 					else $set[path] = value;
 				}
-				const { filter, onInsert } = target(recipient, { showPreviews: false });
+				const { filter, onInsert } = target(recipient);
 				await collection.updateOne(
 					filter,
 					{
@@ -71,7 +67,7 @@ export function preferenceMethods(
 
 		setShowPreviews: (recipient, value) =>
 			run('setShowPreviews', async () => {
-				const { filter, onInsert } = target(recipient, {});
+				const { filter, onInsert } = target(recipient);
 				await collection.updateOne(
 					filter,
 					{ $set: { showPreviews: value }, $setOnInsert: onInsert },
@@ -81,7 +77,7 @@ export function preferenceMethods(
 
 		setQuietHours: (recipient, quietHours) =>
 			run('setQuietHours', async () => {
-				const { filter, onInsert } = target(recipient, { showPreviews: false });
+				const { filter, onInsert } = target(recipient);
 				await collection.updateOne(
 					filter,
 					quietHours === null
@@ -102,7 +98,7 @@ export function preferenceMethods(
 
 		setMailDigest: (recipient, mailDigest) =>
 			run('setMailDigest', async () => {
-				const { filter, onInsert } = target(recipient, { showPreviews: false });
+				const { filter, onInsert } = target(recipient);
 				await collection.updateOne(
 					filter,
 					mailDigest === null
@@ -124,7 +120,7 @@ export function preferenceMethods(
 			run('advanceSeenUpTo', async () => {
 				// `$max` moves the date forward only, and an unset or null date is
 				// smaller than any date.
-				const { filter, onInsert } = target(recipient, { showPreviews: false });
+				const { filter, onInsert } = target(recipient);
 				await collection.updateOne(
 					filter,
 					{ $max: { seenUpTo: upTo }, $setOnInsert: onInsert },

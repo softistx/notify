@@ -172,6 +172,34 @@ export const describeNoticeListing: Suite = (get) => {
 			).toBe(1);
 		});
 
+		test('claims the window-held mails once, read or not, apart from the digest ones', async () => {
+			const store = get();
+			const held = (over = {}) =>
+				notice(ADA, { mailHold: 'group', mailedWith: null, ...over });
+			expect(await store.findHeldMail(ADA)).toBeNull();
+			const later = held({ createdAt: at(5000) });
+			const first = held({ createdAt: at(10) });
+			const second = held({ createdAt: at(10) });
+			const digest = notice(ADA, { mailHold: 'digest', mailedWith: null });
+			const other = notice(BOB, { mailHold: 'group', mailedWith: null });
+			for (const n of [later, first, second, digest, notice(ADA), other]) {
+				await store.insertNotice(n);
+			}
+			await store.markRead(ADA, [first.id], at(900));
+			// The oldest, read or not; the first inserted of two made at once.
+			expect((await store.findHeldMail(ADA))?.id).toBe(first.id);
+			expect(await store.claimHeldMail(ADA, { leadId: 'w1' })).toBe(3);
+			expect(await store.claimHeldMail(ADA, { leadId: 'w2' })).toBe(0);
+			expect((await store.listMailedWith(ADA, 'w1')).map((n) => n.id)).toEqual([
+				first.id,
+				second.id,
+				later.id,
+			]);
+			expect(await store.findHeldMail(ADA)).toBeNull();
+			expect((await store.getNotice(digest.id))?.mailedWith ?? null).toBeNull();
+			expect((await store.findHeldMail(BOB))?.id).toBe(other.id);
+		});
+
 		test('a cursor that matches no notice returns no rows', async () => {
 			await get().insertNotice(notice(ADA));
 			expect(

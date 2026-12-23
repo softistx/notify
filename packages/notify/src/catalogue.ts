@@ -10,13 +10,20 @@ export interface NoticeTypeDefinition {
 	readonly defaults?: Partial<Record<ChannelId, boolean>>;
 	/** How this type's pushes are held; in-app and mail are never held. */
 	readonly push?: PushHoldOptions;
-	/** How this type's mail is delivered for a recipient who chose a daily digest. */
+	/** How this type's mail is delivered; absent, at once (or in the recipient's daily digest). */
 	readonly mail?: MailOptions;
 }
 
 export interface MailOptions {
 	/** The type is mailed at once, never held for the recipient's daily digest. */
 	readonly immediate?: boolean;
+	/**
+	 * Holds this type's mail for this many milliseconds. The first held notice
+	 * opens one window per recipient, shared by every type that has one, and
+	 * what is still unread when it closes goes out in one mail. At most 24 hours;
+	 * not with `immediate`. A recipient's daily digest takes its place.
+	 */
+	readonly groupWithinMs?: number;
 }
 
 export interface PushHoldOptions {
@@ -33,6 +40,8 @@ export interface PushHoldOptions {
 export const MAX_GROUP_WINDOW_MS = 86_400_000;
 
 export interface Catalogue<T extends string = string> {
+	/** Whether content shows for a recipient who never chose; `false` when absent. A `sensitive` type stays generic. */
+	readonly showPreviews?: boolean;
 	readonly types: Readonly<Record<T, NoticeTypeDefinition>>;
 }
 
@@ -43,20 +52,35 @@ export const BUILT_IN_DEFAULTS: Readonly<Record<ChannelId, boolean>> = {
 	mail: false,
 };
 
+function checkWindow(
+	id: string,
+	channel: 'push' | 'mail',
+	window: number | undefined,
+): void {
+	if (
+		window !== undefined &&
+		(!Number.isInteger(window) || window < 1 || window > MAX_GROUP_WINDOW_MS)
+	) {
+		throw new TypeError(
+			`Notice type "${id}" needs ${channel}.groupWithinMs to be a whole number of milliseconds from 1 to ${MAX_GROUP_WINDOW_MS}`,
+		);
+	}
+}
+
 /** Declares the notice types an app sends. Keeps the ids as literal types. */
 export function defineNotices<const T extends string>(definition: {
+	/** The default of the recipients' `showPreviews` preference; `false` when absent. */
+	showPreviews?: boolean;
 	types: Record<T, NoticeTypeDefinition>;
 }): Catalogue<T> {
 	for (const [id, type] of Object.entries<NoticeTypeDefinition>(
 		definition.types,
 	)) {
-		const window = type.push?.groupWithinMs;
-		if (
-			window !== undefined &&
-			(!Number.isInteger(window) || window < 1 || window > MAX_GROUP_WINDOW_MS)
-		) {
+		checkWindow(id, 'push', type.push?.groupWithinMs);
+		checkWindow(id, 'mail', type.mail?.groupWithinMs);
+		if (type.mail?.immediate && type.mail.groupWithinMs !== undefined) {
 			throw new TypeError(
-				`Notice type "${id}" needs push.groupWithinMs to be a whole number of milliseconds from 1 to ${MAX_GROUP_WINDOW_MS}`,
+				`Notice type "${id}" cannot have both mail.immediate and mail.groupWithinMs`,
 			);
 		}
 		for (const channel of type.locked ?? []) {
@@ -67,5 +91,10 @@ export function defineNotices<const T extends string>(definition: {
 			}
 		}
 	}
-	return { types: definition.types };
+	return {
+		types: definition.types,
+		...(definition.showPreviews === undefined
+			? {}
+			: { showPreviews: definition.showPreviews }),
+	};
 }

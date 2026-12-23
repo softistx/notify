@@ -15,6 +15,8 @@ type NoticeMethods = Pick<
 	| 'claimHeldPush'
 	| 'listPushedWith'
 	| 'claimMailDigest'
+	| 'findHeldMail'
+	| 'claimHeldMail'
 	| 'listMailedWith'
 >;
 
@@ -151,6 +153,37 @@ export function noticeMethods(
 						...where(partition),
 					},
 					{ $set: { mailedWith: leadKey } },
+				);
+				return outcome.modifiedCount;
+			}),
+
+		findHeldMail: (recipient) =>
+			run('findHeldMail', async () => {
+				const [opener] = await collection
+					.find({
+						iss: recipient.iss,
+						sub: recipient.sub,
+						mailHold: 'group',
+						mailedWith: null,
+						...where(partition),
+					})
+					.sort({ createdAt: 1, seq: 1 })
+					.limit(1)
+					.toArray();
+				return opener === undefined ? null : toNotice(partition, opener);
+			}),
+
+		claimHeldMail: (recipient, { leadId }) =>
+			run('claimHeldMail', async () => {
+				const outcome = await collection.updateMany(
+					{
+						iss: recipient.iss,
+						sub: recipient.sub,
+						mailHold: 'group',
+						mailedWith: null,
+						...where(partition),
+					},
+					{ $set: { mailedWith: leadId } },
 				);
 				return outcome.modifiedCount;
 			}),

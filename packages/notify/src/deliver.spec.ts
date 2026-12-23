@@ -1,6 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import { NotifyError } from './errors';
-import { ADA, makeNotify, subscriptionJson } from './notify.fixtures';
+import {
+	ADA,
+	catalogue,
+	makeNotify,
+	subscriptionJson,
+} from './notify.fixtures';
 
 const noticeOf = async (
 	harness: ReturnType<typeof makeNotify>,
@@ -57,6 +62,27 @@ describe('deliver: push', () => {
 		const notice = await noticeOf(h, 'invoice');
 		await h.notify.deliver({ noticeId: notice.id });
 		expect(JSON.parse(h.push?.sent[0]?.payload ?? '').body).toBeUndefined();
+	});
+
+	test('the catalogue shows previews to a recipient who never chose, never for a sensitive type', async () => {
+		const h = makeNotify({
+			notifyOptions: { catalogue: { ...catalogue, showPreviews: true } },
+		});
+		await h.notify.subscribePush(ADA, subscriptionJson(1));
+		// Another preference stored is no choice about previews.
+		await h.notify.preferences.update(ADA, {
+			value: { comment: { mail: true } },
+		});
+		for (const type of ['comment', 'invoice']) {
+			await h.notify.deliver({ noticeId: (await noticeOf(h, type)).id });
+		}
+		await h.notify.preferences.update(ADA, { showPreviews: false });
+		await h.notify.deliver({ noticeId: (await noticeOf(h, 'comment')).id });
+		expect(h.push?.sent.map((push) => JSON.parse(push.payload).body)).toEqual([
+			'secret text',
+			undefined,
+			undefined,
+		]);
 	});
 
 	test('skips push when the channel is off, the recipient unreachable or push unavailable', async () => {

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { defineNotices } from './catalogue';
 import { NotifyError } from './errors';
 import { ADA, BOB, makeNotify } from './notify.fixtures';
 
@@ -12,6 +13,23 @@ describe('preferences', () => {
 			mail: false,
 		});
 		expect(view.showPreviews).toBe(false);
+	});
+
+	test('the catalogue default shows until the user chooses', async () => {
+		const { notify } = makeNotify({
+			notifyOptions: {
+				catalogue: defineNotices({
+					showPreviews: true,
+					types: { comment: {} },
+				}),
+			},
+		});
+		await notify.preferences.update(ADA, {
+			value: { comment: { mail: true } },
+		});
+		expect((await notify.preferences.get(ADA)).showPreviews).toBe(true);
+		await notify.preferences.update(ADA, { showPreviews: false });
+		expect((await notify.preferences.get(ADA)).showPreviews).toBe(false);
 	});
 
 	test('a type default replaces the built-in one', async () => {

@@ -14,7 +14,7 @@ const keyOf = (recipient: Recipient): string =>
 
 interface MutablePreferences {
 	overrides: Record<string, Partial<Record<ChannelId, boolean>>>;
-	showPreviews: boolean;
+	showPreviews: boolean | null;
 	seenUpTo: Date | null;
 	quietHours: QuietHours | null;
 	mailDigest: MailDigest | null;
@@ -35,6 +35,8 @@ type NoticeMethods = Pick<
 	| 'claimHeldPush'
 	| 'listPushedWith'
 	| 'claimMailDigest'
+	| 'findHeldMail'
+	| 'claimHeldMail'
 	| 'listMailedWith'
 >;
 
@@ -139,6 +141,33 @@ function noticeMethods(notices: Notice[]): NoticeMethods {
 			});
 			return claimed;
 		},
+		async findHeldMail(recipient) {
+			// Insertion order breaks a tie: `sort` is stable.
+			const [opener] = notices
+				.filter(
+					(notice) =>
+						owns(recipient, notice) &&
+						notice.mailHold === 'group' &&
+						(notice.mailedWith ?? null) === null,
+				)
+				.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+			return opener ?? null;
+		},
+		async claimHeldMail(recipient, { leadId }) {
+			let claimed = 0;
+			notices.forEach((notice, index) => {
+				if (
+					!owns(recipient, notice) ||
+					notice.mailHold !== 'group' ||
+					(notice.mailedWith ?? null) !== null
+				) {
+					return;
+				}
+				notices[index] = { ...notice, mailedWith: leadId };
+				claimed += 1;
+			});
+			return claimed;
+		},
 		async listMailedWith(recipient, leadKey) {
 			return notices
 				.map((notice, index) => ({ notice, index }))
@@ -175,7 +204,7 @@ function preferenceMethods(
 		if (!value) {
 			value = {
 				overrides: {},
-				showPreviews: false,
+				showPreviews: null,
 				seenUpTo: null,
 				quietHours: null,
 				mailDigest: null,

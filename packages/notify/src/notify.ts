@@ -171,6 +171,7 @@ export function createNotify<T extends string = string>(
 		deliverPush: delivery.deliverPush,
 		deliverMail: delivery.deliverMail,
 		deliverDigest: delivery.deliverDigest,
+		deliverMailWindow: delivery.deliverMailWindow,
 	};
 }
 

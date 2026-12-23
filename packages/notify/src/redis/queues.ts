@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 const noticeSchema = z.object({ noticeId: z.string().min(1) });
 const deliverSchema = noticeSchema.extend({
-	only: z.enum(['push', 'mail', 'digest']).optional(),
+	only: z.enum(['push', 'mail', 'digest', 'mail-window']).optional(),
 	digest: z
 		.object({
 			iss: z.string().min(1),

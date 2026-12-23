@@ -8,6 +8,7 @@ import type {
 	NoticeStore,
 	PushOptions,
 } from './ports';
+import { showPreviewsOf } from './preview';
 import { pushInfo } from './push-state';
 import { parseQuietHours } from './quiet-hours';
 import {
@@ -167,7 +168,7 @@ export function createPreferences(options: {
 		return {
 			value,
 			disabledBy,
-			showPreviews: stored?.showPreviews ?? false,
+			showPreviews: showPreviewsOf(catalogue, stored),
 			quietHours: stored?.quietHours ?? null,
 			mailDigest: stored?.mailDigest ?? null,
 			push: { available, publicKey, kid },

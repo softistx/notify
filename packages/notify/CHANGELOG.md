@@ -1,5 +1,17 @@
 # @softistx/notify
 
+## 0.3.0
+
+### Minor Changes
+
+- [#42](https://github.com/softistx/notify/pull/42) [`bbbf34e`](https://github.com/softistx/notify/commit/bbbf34e8d84e7563730b95c084555b379a718f23) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `defineNotices({ showPreviews: true, types })` shows previews to a recipient who never chose; the default stays `false`, a recipient's own choice wins, and a `sensitive` type stays generic.
+  
+  `StoredPreferences.showPreviews` is now `boolean | null`, `null` meaning not chosen. A custom `NoticeStore` returns `null` until `setShowPreviews` is called, whatever else it stored.
+
+- [#42](https://github.com/softistx/notify/pull/42) [`bbbf34e`](https://github.com/softistx/notify/commit/bbbf34e8d84e7563730b95c084555b379a718f23) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `mail.groupWithinMs` on a notice type groups its mail: the first held notice opens one window per recipient, and when it closes the notices still unread go out as one summary mail (the normal mail when one is left, none when all were read). A daily `mailDigest` and `mail.immediate` take precedence; a type cannot have both `immediate` and `groupWithinMs`.
+  
+  A custom `NoticeStore` must implement `findHeldMail` and `claimHeldMail`. With MongoDB, take `@softistx/notify-mongo` with this release and run `syncNoticeStore` before using the option.
+
 ## 0.2.0
 
 ### Minor Changes

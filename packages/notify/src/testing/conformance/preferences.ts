@@ -26,14 +26,16 @@ export const describePreferences: Suite = (get) => {
 			expect(await store.getPreferences(BOB)).toBeNull();
 		});
 
-		test('previews are off until set', async () => {
+		test('previews are not chosen until set, whatever else is stored', async () => {
 			const store = get();
 			await store.setOverrides(ADA, [
 				{ type: 'comment', channel: 'mail', value: true },
 			]);
-			expect((await store.getPreferences(ADA))?.showPreviews).toBe(false);
+			expect((await store.getPreferences(ADA))?.showPreviews).toBeNull();
 			await store.setShowPreviews(ADA, true);
 			expect((await store.getPreferences(ADA))?.showPreviews).toBe(true);
+			await store.setShowPreviews(ADA, false);
+			expect((await store.getPreferences(ADA))?.showPreviews).toBe(false);
 		});
 
 		test('seenUpTo only moves forward', async () => {
@@ -45,11 +47,11 @@ export const describePreferences: Suite = (get) => {
 			expect((await store.getPreferences(ADA))?.seenUpTo).toEqual(at(20));
 		});
 
-		test('only seenUpTo set: no overrides, previews off', async () => {
+		test('only seenUpTo set: no overrides, previews not chosen', async () => {
 			await get().advanceSeenUpTo(ADA, at(10));
 			expect(await get().getPreferences(ADA)).toEqual({
 				overrides: {},
-				showPreviews: false,
+				showPreviews: null,
 				seenUpTo: at(10),
 			});
 		});

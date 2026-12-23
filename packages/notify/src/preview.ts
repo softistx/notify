@@ -1,4 +1,5 @@
-import type { Notice } from './types';
+import type { Catalogue } from './catalogue';
+import type { Notice, StoredPreferences } from './types';
 
 /** The most a Web Push payload may hold, in bytes. */
 // Twin of MAX_PAYLOAD_BYTES in @softistx/push (src/encrypt.ts): keep both equal.
@@ -13,6 +14,14 @@ export interface PushPayload {
 	body?: string;
 	url: string;
 	tag: string;
+}
+
+/** The recipient's own choice, else the catalogue's default, else off. */
+export function showPreviewsOf(
+	catalogue: Catalogue,
+	stored: StoredPreferences | null,
+): boolean {
+	return stored?.showPreviews ?? catalogue.showPreviews ?? false;
 }
 
 /** Full content only when the user allows previews and the type is not sensitive. */

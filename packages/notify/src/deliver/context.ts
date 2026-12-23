@@ -10,7 +10,7 @@ import type {
 	Render,
 } from '../ports';
 import { isChannelOn } from '../preferences';
-import { showsPreview } from '../preview';
+import { showPreviewsOf, showsPreview } from '../preview';
 import type { ChannelId, Notice, Recipient } from '../types';
 
 /** How one delivery ended. `refused` is final; a retryable failure throws. */
@@ -151,7 +151,7 @@ export async function load(
 		recipients.contact(recipient),
 	]);
 	const preview = showsPreview({
-		showPreviews: stored?.showPreviews ?? false,
+		showPreviews: showPreviewsOf(catalogue, stored),
 		sensitive: definition.sensitive ?? false,
 	});
 	const on = (channel: ChannelId) =>

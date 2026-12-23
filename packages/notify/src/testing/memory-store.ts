@@ -14,7 +14,7 @@ const keyOf = (recipient: Recipient): string =>
 
 interface MutablePreferences {
 	overrides: Record<string, Partial<Record<ChannelId, boolean>>>;
-	showPreviews: boolean;
+	showPreviews: boolean | null;
 	seenUpTo: Date | null;
 	quietHours: QuietHours | null;
 	mailDigest: MailDigest | null;
@@ -204,7 +204,7 @@ function preferenceMethods(
 		if (!value) {
 			value = {
 				overrides: {},
-				showPreviews: false,
+				showPreviews: null,
 				seenUpTo: null,
 				quietHours: null,
 				mailDigest: null,

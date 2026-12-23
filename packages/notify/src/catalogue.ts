@@ -40,6 +40,8 @@ export interface PushHoldOptions {
 export const MAX_GROUP_WINDOW_MS = 86_400_000;
 
 export interface Catalogue<T extends string = string> {
+	/** Whether content shows for a recipient who never chose; `false` when absent. A `sensitive` type stays generic. */
+	readonly showPreviews?: boolean;
 	readonly types: Readonly<Record<T, NoticeTypeDefinition>>;
 }
 
@@ -67,6 +69,8 @@ function checkWindow(
 
 /** Declares the notice types an app sends. Keeps the ids as literal types. */
 export function defineNotices<const T extends string>(definition: {
+	/** The default of the recipients' `showPreviews` preference; `false` when absent. */
+	showPreviews?: boolean;
 	types: Record<T, NoticeTypeDefinition>;
 }): Catalogue<T> {
 	for (const [id, type] of Object.entries<NoticeTypeDefinition>(
@@ -87,5 +91,10 @@ export function defineNotices<const T extends string>(definition: {
 			}
 		}
 	}
-	return { types: definition.types };
+	return {
+		types: definition.types,
+		...(definition.showPreviews === undefined
+			? {}
+			: { showPreviews: definition.showPreviews }),
+	};
 }

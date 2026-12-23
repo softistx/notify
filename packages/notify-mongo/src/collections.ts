@@ -88,7 +88,8 @@ export const notifyPreferences = defineCollection({
 		overrides: z
 			.record(z.string(), z.record(z.string(), z.boolean()))
 			.optional(),
-		showPreviews: z.boolean(),
+		/** Absent until the recipient chose. */
+		showPreviews: z.boolean().optional(),
 		seenUpTo: at.nullable().optional(),
 		quietHours: z
 			.object({ start: z.string(), end: z.string(), timeZone: z.string() })

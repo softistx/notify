@@ -111,7 +111,8 @@ export interface StoredPreferences {
 	readonly overrides: Readonly<
 		Record<string, Readonly<Partial<Record<ChannelId, boolean>>>>
 	>;
-	readonly showPreviews: boolean;
+	/** `null` until the user chose: the catalogue's `showPreviews` applies. */
+	readonly showPreviews: boolean | null;
 	readonly seenUpTo: Date | null;
 	/** Absent or `null`: no quiet hours. */
 	readonly quietHours?: QuietHours | null;

@@ -1,6 +1,6 @@
 import type { Contact } from '../ports';
 import { isChannelOn } from '../preferences';
-import { isAppPath, showsPreview } from '../preview';
+import { isAppPath, showPreviewsOf, showsPreview } from '../preview';
 import type { Notice, StoredPreferences } from '../types';
 import {
 	type DeliveryContext,
@@ -47,7 +47,7 @@ export function previewOf(
 	notice: Notice,
 ): boolean {
 	return showsPreview({
-		showPreviews: stored?.showPreviews ?? false,
+		showPreviews: showPreviewsOf(context.catalogue, stored),
 		sensitive: context.catalogue.types[notice.type]?.sensitive ?? false,
 	});
 }

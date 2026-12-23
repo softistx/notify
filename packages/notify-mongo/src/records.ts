@@ -131,7 +131,7 @@ export function toPreferences(document: PreferenceDocument): StoredPreferences {
 	}
 	return {
 		overrides: overrides as StoredPreferences['overrides'],
-		showPreviews: document.showPreviews,
+		showPreviews: document.showPreviews ?? null,
 		seenUpTo: document.seenUpTo ?? null,
 		...(document.quietHours
 			? {

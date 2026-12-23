@@ -20,7 +20,7 @@ const catalogue = defineNotices({
 ```ts
 const view = await notify.preferences.get({ iss, sub });
 // view.value.comment.push  -> true (effective choice, locked channels are true)
-// view.showPreviews        -> false until the user turns them on
+// view.showPreviews        -> the user's choice, else the catalogue's showPreviews (false)
 // view.push                -> { available, publicKey, kid }
 
 await notify.preferences.update(
@@ -52,6 +52,10 @@ turned previews on **and** the type is not `sensitive`. Otherwise `render` is
 called with `preview: false`, the core drops any body, and the app words a
 generic title (`"You have a notification"`) with a link only. A sensitive type
 shows no content on a locked screen whatever the user chose.
+
+Previews are off for a recipient who never chose. `defineNotices({ showPreviews:
+true, types })` turns that default on; the recipient's own choice still wins. A
+`false` written by a store older than this option counts as a choice.
 
 ```ts
 render: (notice, { preview }) =>

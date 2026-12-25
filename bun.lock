@@ -18,7 +18,7 @@
       "version": "0.3.0",
       "devDependencies": {
         "@softistx/push": "workspace:^",
-        "@softistx/redis": "0.24.3",
+        "@softistx/redis": "0.24.4",
         "redis-memory-server": ">=0.17.1 <0.18",
         "zod": "^4.6.7",
       },
@@ -146,7 +146,7 @@
 
     "@softistx/push": ["@softistx/push@workspace:packages/push"],
 
-    "@softistx/redis": ["@softistx/redis@0.24.3", "", { "peerDependencies": { "redis-memory-server": ">=0.17.1 <0.18", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["redis-memory-server"] }, "sha512-OPF+2/hELSePZDeI4Ze25dqViy+8KZBF81CkRpbEc2zrTkYBb3fHuARTS4f8Who13Jlo5jH+6PmipWbG7UA2pw=="],
+    "@softistx/redis": ["@softistx/redis@0.24.4", "", { "peerDependencies": { "redis-memory-server": ">=0.17.1 <0.19", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["redis-memory-server"] }, "sha512-vqxsxIyug5va8XfKvykoo4VN//gcidBCp0gSJYvHmK3vBoW497M96cyjrvsm+zJrt/3l6naUdrbxJt4l/xm1TQ=="],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

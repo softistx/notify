@@ -13,6 +13,11 @@ export type {
 } from './deliver';
 export type { NotifyErrorCode } from './errors';
 export { NotifyError, StoreFailure } from './errors';
+export type {
+	InProcessDispatcher,
+	InProcessDispatcherOptions,
+} from './in-process';
+export { createInProcessDispatcher } from './in-process';
 export type { Notify, NotifyOptions } from './notify';
 export { createNotify } from './notify';
 export type {

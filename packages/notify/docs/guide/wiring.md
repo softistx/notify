@@ -152,6 +152,32 @@ process.on('SIGTERM', async () => {
 The workers may run in the API process or in a process of their own that shares
 the Redis and the `prefix`.
 
+### Without Redis
+
+An app that runs without Redis (local development, a small install) delivers in
+its own process. This replaces steps 4 and 7:
+
+```ts
+import { createInProcessDispatcher, createNotify } from '@softistx/notify';
+
+const dispatcher = createInProcessDispatcher({
+	onFailed: (error, job) => console.error('notice not delivered:', job.noticeId, error),
+});
+const notify = createNotify({ /* ...the options of step 6 */ dispatcher });
+dispatcher.handler = notify.deliver; // before the first notice
+
+process.on('SIGTERM', () => dispatcher.stop());
+```
+
+A due job runs inside `notify()`, which then resolves once the push and the mail
+were tried: call it in the background of a request. Held pushes, mail windows
+and digests wait on a timer. What it does not do:
+
+- **No retry.** A delivery that throws goes to `onFailed` and is not run again.
+- **Nothing survives a restart.** Jobs still waiting are lost when the process
+  stops. The notices themselves are in the store.
+- **One process only.** Several processes each keep their own timers.
+
 ## 8. Notify, and expose the rest
 
 ```ts
@@ -194,5 +220,5 @@ A digest job is delayed the same way, and the inline dispatcher keeps one per
 digest key, as a queue does.
 
 `dispatcher.jobs` lists every job seen and `dispatcher.pending` the held ones.
-It has no retry and no timers, so it stays in `/testing` and is not for
-production.
+It has no retry and no timers, and it keeps every job it saw, so it stays in
+`/testing` and is not for production: use `createInProcessDispatcher` (above).

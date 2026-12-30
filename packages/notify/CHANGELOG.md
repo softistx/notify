@@ -1,5 +1,11 @@
 # @softistx/notify
 
+## 0.4.0
+
+### Minor Changes
+
+- [#49](https://github.com/softistx/notify/pull/49) [`5933da2`](https://github.com/softistx/notify/commit/5933da2cc12107687dd9173342ed4117dcc3117f) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `createInProcessDispatcher({ onFailed })` delivers in the process that notifies, for an app that runs without Redis: due jobs at once, held pushes, mail windows and digests on a timer. Nothing is retried, and waiting jobs are lost when the process stops. Use it in place of `createInlineDispatcher` from `/testing`, which is for specs only.
+
 ## 0.3.0
 
 ### Minor Changes

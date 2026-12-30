@@ -1,5 +1,12 @@
 # @softistx/notify-mongo
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [[`5933da2`](https://github.com/softistx/notify/commit/5933da2cc12107687dd9173342ed4117dcc3117f)]:
+  - @softistx/notify@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes

@@ -52,7 +52,11 @@ fake values.
 
 ## House rules
 
-- Imports carry **no extension** (`moduleResolution: bundler`); generated code
+- Imports carry **no extension** in the sources. The declarations do: they come
+  from the same `Bun.build` as the JavaScript (`dts: true`), each relative
+  import written with its `.js`, so a consumer resolves them under `bundler`
+  and `nodenext`. `build.ts` fails on one without it and removes the
+  `.aot.ts` files `dts` also writes; no declaration maps. Generated code
   lives in a `generated/` folder, never a `.generated.ts` suffix.
 - Files are split by responsibility, none grows large.
 - Commits and PR titles are Conventional Commits (`type(scope): description`).

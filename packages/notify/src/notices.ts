@@ -6,7 +6,30 @@ import { MAX_PAGE } from './list';
 import type { Dispatcher, NoticeStore, PushOptions } from './ports';
 import { isChannelOn } from './preferences';
 import { pushInfo } from './push-state';
-import type { Notice, NoticeInput, Recipient } from './types';
+import type { DeliverJob, Notice, NoticeInput, Recipient } from './types';
+
+/** Tries every job, so one that fails does not drop the others, then throws `enqueue-failed` with those that did. */
+async function enqueueAll(
+	dispatcher: Dispatcher,
+	jobs: readonly DeliverJob[],
+): Promise<void> {
+	const results = await Promise.allSettled(
+		jobs.map(async (job) => dispatcher.enqueue(job)),
+	);
+	const failedJobs = jobs.filter((_, i) => results[i]?.status === 'rejected');
+	if (failedJobs.length === 0) return;
+	const errors = results.flatMap((result) =>
+		result.status === 'rejected' ? [result.reason] : [],
+	);
+	throw new NotifyError(
+		'enqueue-failed',
+		`The notice is stored, but ${failedJobs.length} of its ${jobs.length} delivery jobs could not be enqueued; enqueue error.failedJobs again, do not call notify() again`,
+		{
+			cause: errors.length === 1 ? errors[0] : new AggregateError(errors),
+			failedJobs,
+		},
+	);
+}
 
 export function createNotices(options: {
 	catalogue: Catalogue;
@@ -22,7 +45,7 @@ export function createNotices(options: {
 	const canMail = options.mail ?? false;
 
 	return {
-		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. */
+		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. Throws `enqueue-failed`, with `failedJobs`, when the notice is stored but a job was not enqueued. */
 		async notify(
 			recipient: Recipient,
 			input: NoticeInput,
@@ -76,24 +99,25 @@ export function createNotices(options: {
 				...(mailHold && { mailHold, mailedWith: null }),
 			};
 			await store.insertNotice(notice);
+			const jobs: DeliverJob[] = [];
 			if (held) {
 				// Mail and in-app are never held: the notice's own job carries mail
 				// now, and a second job carries the push when the hold ends.
 				if (on('mail') && !mailHold) {
-					await dispatcher.enqueue({ noticeId: notice.id, only: 'mail' });
+					jobs.push({ noticeId: notice.id, only: 'mail' });
 				}
-				await dispatcher.enqueue({
+				jobs.push({
 					noticeId: notice.id,
 					only: 'push',
 					notBefore: held.notBefore,
 				});
 			} else {
-				await dispatcher.enqueue({ noticeId: notice.id });
+				jobs.push({ noticeId: notice.id });
 			}
 			if (window !== undefined) {
 				// Every held notice schedules its own close; only the one the window
 				// is due for sends, so a lost job is taken over by the next one.
-				await dispatcher.enqueue({
+				jobs.push({
 					noticeId: notice.id,
 					only: 'mail-window',
 					notBefore: notice.createdAt.getTime() + window,
@@ -103,7 +127,7 @@ export function createNotices(options: {
 				// One job per recipient, day and digest time: the id is idempotent, so
 				// the notices of a day schedule the same digest.
 				const next = nextDigest(notice.createdAt, digest);
-				await dispatcher.enqueue({
+				jobs.push({
 					noticeId: notice.id,
 					only: 'digest',
 					notBefore: next.at,
@@ -115,6 +139,7 @@ export function createNotices(options: {
 					},
 				});
 			}
+			await enqueueAll(dispatcher, jobs);
 			return notice;
 		},
 

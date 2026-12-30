@@ -1,3 +1,5 @@
+import type { DeliverJob } from './types';
+
 export type NotifyErrorCode =
 	| 'push-unavailable'
 	| 'invalid-subscription'
@@ -5,7 +7,8 @@ export type NotifyErrorCode =
 	| 'unknown-type'
 	| 'unknown-channel'
 	| 'channel-locked'
-	| 'delivery-retryable';
+	| 'delivery-retryable'
+	| 'enqueue-failed';
 
 /** A refusal or a failure of the service itself, told by its `code`. */
 export class NotifyError extends Error {
@@ -13,15 +16,22 @@ export class NotifyError extends Error {
 	readonly code: NotifyErrorCode;
 	/** Set on `delivery-retryable` when the provider said when to retry. */
 	readonly retryAfterMs: number | undefined;
+	/** Set on `enqueue-failed`: the jobs of the stored notice to hand to the dispatcher again. */
+	readonly failedJobs: readonly DeliverJob[] | undefined;
 
 	constructor(
 		code: NotifyErrorCode,
 		message?: string,
-		options?: { cause?: unknown; retryAfterMs?: number },
+		options?: {
+			cause?: unknown;
+			retryAfterMs?: number;
+			failedJobs?: readonly DeliverJob[];
+		},
 	) {
 		super(message ?? code, options);
 		this.code = code;
 		this.retryAfterMs = options?.retryAfterMs;
+		this.failedJobs = options?.failedJobs;
 	}
 }
 

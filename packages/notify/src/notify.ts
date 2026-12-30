@@ -145,7 +145,7 @@ export function createNotify<T extends string = string>(
 		onWarning: options.onWarning,
 	});
 	return {
-		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. */
+		/** Stores the notice, then hands its delivery to the dispatcher. `null` when the user turned every channel off. Throws `enqueue-failed`, with `failedJobs`, when the notice is stored but a job was not enqueued. */
 		notify: (recipient: Recipient, input: NoticeInput<T>) =>
 			notices.notify(recipient, input) as Promise<Notice<T> | null>,
 		notices: {

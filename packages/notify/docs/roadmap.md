@@ -22,6 +22,10 @@ Nothing in progress.
 
 ## Shipped
 
+### Delivery without Redis
+
+`createInProcessDispatcher` delivers in the app's own process, held pushes, mail windows and digests included, for local development or a small install. It does not retry, and waiting jobs are lost when the process stops.
+
 ### Grouped mail
 
 A type with `mail: { groupWithinMs }` mails once per window: the first notice opens a recipient's window, and the notices still unread at its close go out as one summary (or as the normal mail when a single one is left). A daily digest and `mail: { immediate: true }` take precedence.

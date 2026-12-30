@@ -29,7 +29,7 @@ const ring = await loadVapidKeyFile('/run/secrets/push-vapid.json'); // null unt
 const notify = createNotify({
 	catalogue,
 	store, // a NoticeStore: notify-mongo, or createMemoryStore() in specs
-	dispatcher, // a Dispatcher: the queue, or createInlineDispatcher() in specs
+	dispatcher, // a Dispatcher: the queue, createInProcessDispatcher() without Redis, or createInlineDispatcher() in specs
 	recipients: {
 		contact: async (who) => ({
 			locale: 'en',

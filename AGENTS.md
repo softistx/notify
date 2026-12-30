@@ -56,7 +56,7 @@ fake values.
   lives in a `generated/` folder, never a `.generated.ts` suffix.
 - Files are split by responsibility, none grows large.
 - Commits and PR titles are Conventional Commits (`type(scope): description`).
-- Typecheck is `bun check`. `bun.lock` is committed.
+- Typecheck is `bun check --no-script`. `bun run lint` also refuses a promise nobody awaits (`lint:promises`). `bun.lock` is committed.
 
 ## Verifying order
 

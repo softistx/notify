@@ -1,5 +1,11 @@
 # @softistx/notify
 
+## 0.5.0
+
+### Minor Changes
+
+- [#51](https://github.com/softistx/notify/pull/51) [`d31ecfa`](https://github.com/softistx/notify/commit/d31ecfaf79f5bade2e38e29eed68af85ce34ae64) Thanks [@SteveGT96](https://github.com/SteveGT96)! - `notify()` tries every delivery job of a notice even when one cannot be enqueued, then throws `NotifyError` with the new code `enqueue-failed` and the `failedJobs`. Hand those to the dispatcher again instead of calling `notify()` again, which would store a second notice. The dispatcher's own error, thrown as is until now, is its `cause`: a caller that matched on it (a `QueueError` such as `ENQUEUE_TIMEOUT`) reads `error.cause`.
+
 ## 0.4.0
 
 ### Minor Changes

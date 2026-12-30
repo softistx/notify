@@ -48,7 +48,7 @@
 	"scripts": {
 		"build": "bun run ../../build.ts",
 		"test": "bun test src --pass-with-no-tests",
-		"typecheck": "bun check",
+		"typecheck": "bun check --no-script",
 		"typecheck:tsc": "tsc --noEmit"
 	},
 	"nxgt": {
@@ -60,8 +60,8 @@
 	},
 	"devDependencies": {
 		"@softistx/push": "workspace:^",
-		"@softistx/redis": "0.25.0",
-		"redis-memory-server": ">=0.17.1 <0.18",
+		"@softistx/redis": "0.25.1",
+		"redis-memory-server": ">=0.18.2 <0.19",
 		"zod": "^4.6.7"
 	},
 	"peerDependencies": {

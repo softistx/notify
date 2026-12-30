@@ -71,10 +71,19 @@ bun run plugins:index   # then git diff --exit-code plugins
 bun run test            # targeted specs of what changed
 ```
 
+## Browser round trip (daily full pass)
+
+`bun run push:browser` (`scripts/push-browser/`) is run by hand, in the daily
+full pass: never in CI, not part of `test`. Chromium on a throwaway profile
+subscribes to its real push service with a VAPID pair made for the run,
+`@softistx/push` sends to it, and the service worker receives the payload. It
+needs the network, and the browser once: `bunx playwright install chromium`.
+
 ## Layout
 
 - `packages/<name>/`: `src/`, `README.md` (API and Traps sections), `docs/`.
 - `plugins/notify/`: the thin Claude Code plugin (`use-notify` skill, generated
   `references/packages.md`, `notify-upgrade-assistant` agent, no `version`),
   changed in the same PR as the code.
-- `scripts/`: build, artifact checks, publish with retry, `affected.ts`.
+- `scripts/`: build, artifact checks, publish with retry, `affected.ts`,
+  `push-browser/`.

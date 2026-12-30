@@ -19,14 +19,16 @@
 		"verify:artifacts": "bun run scripts/verify-artifacts.ts",
 		"changeset:private": "bun run scripts/check-changesets.ts",
 		"changeset:status": "changeset status --since=origin/develop",
-		"plugins:index": "bun run scripts/plugin-index.ts"
+		"plugins:index": "bun run scripts/plugin-index.ts",
+		"push:browser": "bun run scripts/push-browser/main.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.12",
-		"@changesets/changelog-github": "^1.0.1",
+		"@changesets/changelog-github": "^2.0.1",
 		"@changesets/cli": "^3.2.0",
 		"@changesets/parse": "^1.1.0",
 		"@types/bun": "^1.5.0",
+		"playwright": "^1.66.1",
 		"typescript": "~7.1.2"
 	},
 	"overrides": {

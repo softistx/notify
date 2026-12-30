@@ -57,6 +57,29 @@ retry. Under the Redis workers this fails only that job and the queue retries
 it; a bare `deliver` throws it after the other deliveries ran. Nothing to fix
 unless it never stops: look at the provider.
 
+## `NotifyError: enqueue-failed`
+
+`notify()` stored the notice, then the dispatcher refused at least one of its
+delivery jobs. With Redis this is a queue that did not answer in time
+(`ENQUEUE_TIMEOUT`) or a closed client; `error.cause` holds the queue's error,
+or an `AggregateError` when several jobs failed. The other jobs were enqueued.
+
+Do not call `notify()` again: it stores a second notice with a new id, and the
+user can be told twice. Hand the failed jobs to the dispatcher instead:
+
+```ts
+try {
+	await notify.notify(recipient, input);
+} catch (error) {
+	if (!(error instanceof NotifyError) || error.code !== 'enqueue-failed') throw error;
+	for (const job of error.failedJobs ?? []) await dispatcher.enqueue(job);
+}
+```
+
+A job that timed out may have been added all the same. That is safe with
+`createRedisDispatcher`: its job ids come from the notice, so the queue keeps
+the first one. A dispatcher of your own needs the same idempotency.
+
 ## Push outcomes: `gone`, `refused`, `retryable`
 
 | Outcome | What the core does | You do |
@@ -171,7 +194,8 @@ jobs `waiting` with no worker.
 
 ## `QueueError CLOSED`
 
-`redis.close()` ran: `add` and `work` refuse afterwards. Stop the notify
+`redis.close()` ran: `add` and `work` refuse afterwards (from `notify()` it is
+the `cause` of an [`enqueue-failed`](#notifyerror-enqueue-failed)). Stop the notify
 workers first (`await workers.stop()`), then close Redis.
 
 ## A job keeps failing

@@ -22,6 +22,10 @@ Nothing in progress.
 
 ## Shipped
 
+### A queue failure no longer hides a stored notice
+
+When a delivery job cannot be enqueued, `notify()` still tries the others, then throws `enqueue-failed` with the `failedJobs` to enqueue again, so a retry does not notify the user twice.
+
 ### Delivery without Redis
 
 `createInProcessDispatcher` delivers in the app's own process, held pushes, mail windows and digests included, for local development or a small install. It does not retry, and waiting jobs are lost when the process stops.

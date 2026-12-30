@@ -1,5 +1,13 @@
 # @softistx/notify-mongo
 
+## 0.4.3
+
+### Patch Changes
+
+- [#54](https://github.com/softistx/notify/pull/54) [`f5f59e4`](https://github.com/softistx/notify/commit/f5f59e458e29b6f82745e65e485700da7477fde3) Thanks [@SteveGT96](https://github.com/SteveGT96)! - Declaration files are now written by Bun, and declaration maps (`.d.ts.map`) no longer ship; the API does not change. Their relative imports carry a `.js` extension, so the types also resolve under `moduleResolution: "nodenext"`.
+- Updated dependencies [[`f5f59e4`](https://github.com/softistx/notify/commit/f5f59e458e29b6f82745e65e485700da7477fde3)]:
+  - @softistx/notify@0.5.1
+
 ## 0.4.2
 
 ### Patch Changes

@@ -52,6 +52,22 @@
         "zod": ">=4.6.5 <5",
       },
     },
+    "packages/notify-sql": {
+      "name": "@softistx/notify-sql",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@softistx/notify": "workspace:^",
+        "@softistx/sql": "^1.1.1",
+        "@types/bun": "^1.5.0",
+        "zod": "^4.6.7",
+      },
+      "peerDependencies": {
+        "@softistx/notify": "workspace:^",
+        "@softistx/sql": ">=1.1.1 <2",
+        "typescript": "^6.0.3 || ^7.0.0",
+        "zod": ">=4.6.5 <5",
+      },
+    },
     "packages/push": {
       "name": "@softistx/push",
       "version": "0.1.1",
@@ -143,9 +159,13 @@
 
     "@softistx/notify-mongo": ["@softistx/notify-mongo@workspace:packages/notify-mongo"],
 
+    "@softistx/notify-sql": ["@softistx/notify-sql@workspace:packages/notify-sql"],
+
     "@softistx/push": ["@softistx/push@workspace:packages/push"],
 
     "@softistx/redis": ["@softistx/redis@0.25.1", "", { "peerDependencies": { "redis-memory-server": ">=0.17.1 <0.19", "typescript": "^6.0.3 || ^7.0.0", "zod": ">=4.6.5 <5" }, "optionalPeers": ["redis-memory-server"] }, "sha512-ozmBDUoUaon9ItjtyIOEvmFad8AaW3A/Gz5BrTpgioakrOL+MXkaJYYenUEIrbG49xfhaBqMnm+DNhsw1asCMQ=="],
+
+    "@softistx/sql": ["@softistx/sql@1.1.1", "", { "peerDependencies": { "@softistx/redis": ">=0.24.2 <1", "@softistx/telemetry": "^0.5.0", "zod": "^4.0.0" }, "optionalPeers": ["@softistx/redis", "@softistx/telemetry"], "bin": { "softistx-sql": "dist/migrate/cli.js" } }, "sha512-bzVOYDFGaRu6q1SfEwAY7XkXYJnI1Z7gTEcngAkV/4X2NP6pr08JFvvwSgDhbfkBS1SJomggr2jb/FtKCjKUIw=="],
 
     "@types/bun": ["@types/bun@1.5.0", "", { "dependencies": { "bun-types": "1.5.0" } }, "sha512-0M9ZFP/obsQnRCvch2JAtu4i4NOCs3Joij6C/vIeAnAql2Af90NZbgrFIOY/5KCZPQ0ModYyEfF6iCD95zsawQ=="],
 

@@ -27,13 +27,26 @@ Notifications in one flow: a notice stored once, delivered per user preference b
 The MongoDB store for @softistx/notify
 
 - Entry points: `@softistx/notify-mongo`
-- Peers: `@softistx/mongo` `>=0.27.0 <1`, `@softistx/notify` `^0.4.0`, `mongodb` `>=7.0.0 <9`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
+- Peers: `@softistx/mongo` `>=0.27.0 <1`, `@softistx/notify` `^0.5.1`, `mongodb` `>=7.0.0 <9`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
 - Read first: `node_modules/@softistx/notify-mongo/README.md` (sections API and Traps)
 - Shipped docs:
   - `node_modules/@softistx/notify-mongo/docs/README.md`: @softistx/notify-mongo: documentation
   - `node_modules/@softistx/notify-mongo/docs/guide/wiring.md`: Wiring the store
   - `node_modules/@softistx/notify-mongo/docs/roadmap.md`: Roadmap
   - `node_modules/@softistx/notify-mongo/docs/troubleshooting.md`: Troubleshooting
+
+## @softistx/notify-sql
+
+The PostgreSQL store for @softistx/notify
+
+- Entry points: `@softistx/notify-sql`, `@softistx/notify-sql/migrations`
+- Peers: `@softistx/notify` `^0.5.1`, `@softistx/sql` `>=1.1.1 <2`, `typescript` `^6.0.3 || ^7.0.0`, `zod` `>=4.6.5 <5`
+- Read first: `node_modules/@softistx/notify-sql/README.md` (sections API and Traps)
+- Shipped docs:
+  - `node_modules/@softistx/notify-sql/docs/README.md`: @softistx/notify-sql: documentation
+  - `node_modules/@softistx/notify-sql/docs/guide/wiring.md`: Wiring the store
+  - `node_modules/@softistx/notify-sql/docs/roadmap.md`: Roadmap
+  - `node_modules/@softistx/notify-sql/docs/troubleshooting.md`: Troubleshooting
 
 ## @softistx/push
 

@@ -18,6 +18,7 @@ Read this file, then the README of the package you touch
 
 ```
 @softistx/push  <-  @softistx/notify  <-  @softistx/notify-mongo
+                        |  <-  @softistx/notify-sql
                         |
                         +-- ./redis subpath --> @softistx/redis (optional peer)
 ```
@@ -28,6 +29,9 @@ Read this file, then the README of the package you touch
   `.`, `./testing` (conformance and fakes) and `./redis` (queues on
   `@softistx/redis`). The core imports nothing from the store or Redis.
 - `@softistx/notify-mongo`: the MongoDB store, an adapter of the core's port.
+- `@softistx/notify-sql`: the PostgreSQL store on `@softistx/sql`, an adapter of
+  the same port. A migration function it shipped is never edited: a table change
+  is a new one. Its specs need PostgreSQL 17 (`NOTIFY_POSTGRES_URL`).
 
 A dependency never points the other way. Siblings are peers (`workspace:^`),
 never bundled: one copy of each at run time.
@@ -42,7 +46,8 @@ never bundled: one copy of each at run time.
 - **No runtime dependency in `@softistx/push`.**
 - **No `snake_case`, anywhere** (identifiers, properties, options); Biome's
   `useNamingConvention` holds it. Wire formats that mandate it are mapped at
-  the edge.
+  the edge. SQL is such an edge: PostgreSQL folds unquoted names, so tables and
+  columns are `snake_case` inside SQL text only, aliased back in every select.
 
 ## Public repository
 

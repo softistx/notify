@@ -5,7 +5,8 @@ description: >-
   reads the installed and target versions, collects the CHANGELOG entries in
   between, lists the migrations that apply to this app, applies them, and runs
   the app's typecheck and the specs it touched. Use when asked to upgrade or
-  bump @softistx/notify, @softistx/notify-mongo or @softistx/push, when a
+  bump @softistx/notify, @softistx/notify-mongo, @softistx/notify-sql or
+  @softistx/push, when a
   Renovate or Dependabot PR bumps one, or when an app broke after a bump.
 tools: Read, Grep, Glob, Bash, Write, Edit
 skills:
@@ -18,8 +19,8 @@ loaded for where the docs are and which contract holds.
 
 ## 1. The versions
 
-Done when you have, for every `@softistx/notify`, `@softistx/notify-mongo` and
-`@softistx/push` package the app depends on, the **installed** version
+Done when you have, for every `@softistx/notify`, `@softistx/notify-mongo`,
+`@softistx/notify-sql` and `@softistx/push` package the app depends on, the **installed** version
 (`version` in `node_modules/@softistx/<pkg>/package.json`, the lockfile as a
 fallback; the range in `package.json` is not the version) and the **target**
 (what the caller names, else `bun info @softistx/<pkg> version` run in the app).

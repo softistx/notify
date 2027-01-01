@@ -1,0 +1,67 @@
+{
+	"name": "@softistx/notify-sql",
+	"version": "0.0.0",
+	"description": "The PostgreSQL store for @softistx/notify",
+	"license": "MIT",
+	"type": "module",
+	"main": "./dist/index.js",
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist",
+		"docs",
+		"README.md",
+		"package.json",
+		"LICENSE"
+	],
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"default": "./dist/index.js"
+		},
+		"./migrations": {
+			"types": "./dist/migrations.d.ts",
+			"import": "./dist/migrations.js",
+			"default": "./dist/migrations.js"
+		},
+		"./package.json": "./package.json"
+	},
+	"keywords": [
+		"notifications",
+		"postgresql",
+		"notify"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/softistx/notify.git",
+		"directory": "packages/notify-sql"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org/",
+		"access": "public"
+	},
+	"scripts": {
+		"build": "bun run ../../build.ts",
+		"test": "bun test src --pass-with-no-tests",
+		"typecheck": "bun check --no-script",
+		"typecheck:tsc": "tsc --noEmit"
+	},
+	"nxgt": {
+		"entrypoints": [
+			"src/index.ts",
+			"src/migrations.ts"
+		]
+	},
+	"devDependencies": {
+		"@softistx/notify": "workspace:^",
+		"@softistx/sql": "^1.1.1",
+		"@types/bun": "^1.5.0",
+		"zod": "^4.6.7"
+	},
+	"peerDependencies": {
+		"@softistx/notify": "workspace:^",
+		"@softistx/sql": ">=1.1.1 <2",
+		"typescript": "^6.0.3 || ^7.0.0",
+		"zod": ">=4.6.5 <5"
+	}
+}

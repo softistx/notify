@@ -56,11 +56,33 @@ jobs:
           bun scripts/affected.ts --since="origin/$BASE" --run typecheck
         env:
           BASE: ${{ github.base_ref }}
+      # The SQL store's specs need a real server; without one they fail in CI.
+      - name: Start PostgreSQL
+        if: steps.affected.outputs.postgres == 'true' && github.head_ref != 'changeset-release/develop'
+        run: |
+          docker run -d --name "$POSTGRES_NAME" --memory 512m \
+            -e POSTGRES_PASSWORD=postgres -p 127.0.0.1::5432 postgres:17-alpine
+          for i in $(seq 1 30); do
+            docker exec "$POSTGRES_NAME" pg_isready -q -h 127.0.0.1 -U postgres && break
+            sleep 2
+          done
+          docker exec "$POSTGRES_NAME" pg_isready -h 127.0.0.1 -U postgres
+          port=$(docker port "$POSTGRES_NAME" 5432/tcp | head -n 1 | awk -F: '{print $NF}')
+          url="postgres://postgres:postgres@127.0.0.1:$port/postgres"
+          echo "NOTIFY_POSTGRES_URL=$url" >> "$GITHUB_ENV"
+          echo "SQL_TEST_URL=$url" >> "$GITHUB_ENV"
+        env:
+          POSTGRES_NAME: notify-postgres-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Run tests
         if: github.head_ref != 'changeset-release/develop'
         run: bun scripts/affected.ts --since="origin/$BASE" --run test
         env:
           BASE: ${{ github.base_ref }}
+      - name: Stop PostgreSQL
+        if: always() && steps.affected.outputs.postgres == 'true'
+        run: docker rm -f -v "$POSTGRES_NAME" || true
+        env:
+          POSTGRES_NAME: notify-postgres-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Verify the built artifacts load
         if: steps.affected.outputs.packages != '0'
         run: bun run verify:artifacts

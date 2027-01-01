@@ -3,11 +3,11 @@ name: use-notify
 description: >-
   Wire and use @softistx/notify and its sibling packages in an application:
   pick the package by need (Web Push sender, notification service, MongoDB
-  store, Redis queues), install the right peers, and respect the contract (an
+  or PostgreSQL store, Redis queues), install the right peers, and respect the contract (an
   absence is null, a failure throws StoreFailure, recipients keyed by
   (iss, sub)). This is the index: the packages ship the detail. Use when an
-  app depends on any @softistx/notify, @softistx/notify-mongo or
-  @softistx/push package; when it adds an in-app notification centre, Web Push
+  app depends on any @softistx/notify, @softistx/notify-mongo,
+  @softistx/notify-sql or @softistx/push package; when it adds an in-app notification centre, Web Push
   or notification preferences; or when an error mentions notify, push or
   StoreFailure.
 ---
@@ -31,9 +31,10 @@ Pick the package by need:
 | Web Push sender, VAPID key file, `push-keys` CLI | `@softistx/push` | its `docs/guide/sending.md` |
 | Notices, preferences, delivery, queues (`./redis`), fakes (`./testing`) | `@softistx/notify` | its `docs/guide/wiring.md` |
 | MongoDB store | `@softistx/notify-mongo` | its `docs/guide/wiring.md` |
+| PostgreSQL store | `@softistx/notify-sql` | its `docs/guide/wiring.md` |
 
 Peers to install with them: `@softistx/mongo`, `mongodb` and `zod` for the
-store; `@softistx/redis` and `zod` for `./redis`. One copy of each package at
+MongoDB store; `@softistx/sql` and `zod` for the PostgreSQL one; `@softistx/redis` and `zod` for `./redis`. One copy of each package at
 run time (`StoreFailure` and `NotifyError` are tested with `instanceof`).
 
 `references/packages.md` (generated) lists every package with its entry points,
@@ -45,6 +46,7 @@ peers and the docs it ships.
 baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
 
 - **Ports, not packages.** `store` is a `NoticeStore` (`@softistx/notify-mongo`,
+  `@softistx/notify-sql`,
   or `createMemoryStore()` from `@softistx/notify/testing`); `push` is
   `{ sender, keys }` where `sender` is `@softistx/push`'s
   `createWebPushSender(...)` result as is and `keys` is a key-ring (`{ current:
@@ -81,7 +83,8 @@ baseUrl?, ... })` is the one service. Wire it like this, and keep to these:
   grouped pushes, daily mail digest, grouped mail** (`quietHours`,
   `push.groupWithinMs`, `mailDigest`, `mail: { immediate }`,
   `mail: { groupWithinMs }`; a MongoDB deploy
-  re-runs `syncNoticeStore`): its `docs/guide/preferences.md`. **Key rotation:** `docs/guide/key-rotation.md`
+  re-runs `syncNoticeStore`, a PostgreSQL one adds the migration a release
+  names): its `docs/guide/preferences.md`. **Key rotation:** `docs/guide/key-rotation.md`
   (`push-keys generate|rotate|prune|public`, `loadVapidKeyFile`).
 - **Background delivery:** `docs/guide/redis.md` (`createRedisDispatcher`,
   `startNotifyWorkers`, `onFailed`, job ids).
